@@ -1,0 +1,15 @@
+{
+  "name": "home-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted Node.js dashboard for monitoring Linux server condition, health, and live telemetry.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test"
+  }
+}
