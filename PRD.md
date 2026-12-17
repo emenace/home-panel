@@ -1,101 +1,104 @@
 # Product Requirements Document (PRD): home-panel
 
-**Project:** `home-panel`
-**Version:** 1.0 (Planning)
-**Date:** 2026-12-17
+**Product Name:** `home-panel`
+**Tagline:** `Manage your home server in your own panel`
+**Version:** v1 Specification (Part 0)
 
-## 1. Product Goal & Target User
+## 1. Product Goal & Problem Statement
 
-`home-panel` is a self-hosted Linux server monitoring dashboard built with Node.js. It lets a server administrator check machine condition, health status, and live telemetry from a desktop, tablet, or phone browser over a local network or VPN without deploying external agents or heavy monitoring stacks.
+Homelab and self-hosted web app operators manage multiple machines across Linux, macOS, and Windows. Checking CPU, memory, bandwidth, monthly traffic, disk capacity, CPU temperature, and running processes across separate SSH sessions or disparate tools creates friction.
 
-## 2. Core Functional Requirements
+`home-panel` provides a single, self-hosted monitoring database and control panel split into two separate applications in dedicated directories:
 
-### 2.1 Server Health & Status Strip (Header)
+1. **Dashboard App (`dashboard/`):** A Node.js web server and SQLite monitoring database designed to run under `pm2`, serving a multi-server control UI matched to the owner's reference layout.
+2. **Client App (`client/`):** A lightweight, cross-platform Node.js background agent that runs on Linux, macOS, and Windows, collects host telemetry, and pushes updates to the Dashboard App API.
 
-The top strip answers whether the server is healthy and whether the dashboard connection is live:
+## 2. Confirmed Product & Technical Decisions
 
-- **Host identity:** Hostname, OS and kernel summary, and formatted system uptime.
-- **Overall health verdict:** Computed state (`Healthy`, `Warning`, or `Critical`) derived from metric thresholds. Every status indicator pairs text and a distinct shape icon with color, never color alone.
-- **Stream state:** Live connection status (`Live`, `Paused`, `Reconnecting`, or `Disconnected`) with a real state dot (no glow, no endless pulse).
-- **Pause / Resume control:** Working button that freezes live dashboard updates when paused and resumes streaming on click.
-- **Theme toggle:** Working Light / Dark mode switch persisted in `localStorage`, defaulting to the OS `prefers-color-scheme` preference.
-- **Sign out control:** Working button that ends the current session cookie and returns to the login screen.
+1. **UI Discipline (`antislop` DURING mode):** Apply all UI, accessibility, copywriting, responsive layout, and code-comment hygiene rules while building (`DURING`). Never use em dashes (U+2014), decorative emojis, invented metrics, or non-functional placeholder panels.
+2. **Client App Tech Stack:** **Node.js** (matching the Dashboard App runtime, works directly on Node `>= 20` / host `v26.15.0`, supports background OS services and Node SEA single-binary packaging).
+3. **Reference Screenshot Scope:** Keep the exact visual hierarchy, grid lines, and color profile from the owner's reference screenshot while shipping only real working `home-panel` views:
+   - Left Rail: `Servers` (with `+` shortcut), `Alerts`, `Settings`, plus an honest signed-in operator footer (no fabricated persona).
+   - Server List Column: `Active servers <N>`, `Shutdown servers <N>`, and `+ ADD SERVER` CTA.
+   - Detail Tabs: `Overview`, `Processes <N>` (HTOP-style view), `Storage & Sensors`, plus per-server Settings gear button.
+   - Overview Bottom Panel: Live `Docker containers` (`All | Active | Shutdown` filter) when Docker is detected on the host, or an honest unavailable state / storage summary when Docker is absent.
+4. **Stop & Restart Controls:** **Safe dry-run mode only in v1.** Triggering `STOP` or `RESTART` confirms with the operator, queues a command in SQLite, delivers it to the Client App on its next heartbeat, writes a local audit entry on the client, and acknowledges completion back to the Dashboard audit log without shutting down or rebooting the host OS.
 
-### 2.0 Authentication & 1-Hour Session
+## 3. Functional Requirements: App 1 (`dashboard/`)
 
-Before accessing the dashboard or any telemetry endpoint, users must sign in on the `/login` screen:
+### 3.1 Authentication & Access Control
+- Operator login page (`/login`) gated by username/password (`AUTH_USERNAME`, `AUTH_PASSWORD`) issuing a 1-hour `HttpOnly` HMAC-SHA256 signed session cookie (`hp_session`).
+- Unauthenticated browser requests redirect to `/login`; unauthenticated `/api/*` requests (except `/api/health`, `/api/auth/login`, and token-authenticated `/api/agent/*`) return `401`.
+- Authenticated operator info (`GET /api/auth/me`) populates the sidebar footer honestly with a working `Logout` action.
 
-- **Login screen (`/login`):** Username and password form with visible labels, theme toggle support, loading feedback during sign-in, and clear inline error feedback on invalid credentials.
-- **1-hour session cookie:** Successful sign-in sets an `HttpOnly`, `SameSite=Lax` session cookie valid for 1 hour (`3600` seconds).
-- **Session expiry & logout:** Unauthenticated requests to `/` redirect to `/login`, and unauthenticated API/SSE requests return `401`. When the 1-hour session expires, the dashboard redirects to `/login?expired=1` with a clear notice to sign in again. Clicking Sign out clears the cookie and redirects to `/login`.
+### 3.2 Multi-Server Onboarding & Lifecycle
+- Clicking `+ ADD SERVER` (in the server list footer or rail `+` shortcut) opens a modal to register a server with:
+  - Server display name (required)
+  - Optional monthly traffic quota in GB/TB (defaults to global setting)
+  - Optional tags/notes
+- Submitting generates a cryptographically random `agentToken`, stores only its SHA-256 hash in SQLite, and displays the raw token **once** with a copyable client `.env` / CLI setup snippet.
+- Servers transition cleanly across states:
+  - `pending`: Created in dashboard, awaiting first client telemetry.
+  - `active`: Telemetry received within `offline_timeout_sec` (listed under `Active servers <N>`).
+  - `shutdown`: No heartbeat received beyond `offline_timeout_sec`, or dry-run `stop` acknowledged (listed under `Shutdown servers <N>`).
+- Operators can edit server metadata, rotate an agent token, or delete a server from the `Info` card overflow menu (`⋮`) or per-server Settings gear modal.
 
-### 2.2 Five Main Metric Cards
+### 3.3 `Overview` Tab (Reference-Matched Workspace)
+- **Info Card:** Displays live server profile reported by the Client App:
+  - `OS` (distro/version and platform)
+  - `CPU` (core count and model summary)
+  - `Memory` (total RAM capacity)
+  - `Storage` (aggregate root/mounted capacity)
+  - `IP` (primary non-loopback IPv4/IPv6 address)
+  - `Temp` (CPU package temperature in C, or explicit unavailable cause)
+  - `Uptime` (formatted host uptime)
+  - Action bar: `STOP` button, `RESTART` button, and overflow `⋮` menu button.
+- **CPU usage Card:** Stepped area/line chart over the recent telemetry window with current percentage and min/baseline scale readouts.
+- **RAM usage Card:** Stepped area/line chart showing `used / total` capacity in the header alongside percentage readouts.
+- **Bandwidth Card:** Mirrored download (above axis) and upload (below axis) line/area chart with live `Mbps` / `Kbps` readouts.
+- **Traffic usage Card:** Circular arc ring gauge showing percentage of monthly quota consumed (`used / quota`). When no quota is configured, displays cumulative monthly transfer without a fabricated percentage.
+- **Docker containers Card:** Filterable (`All | Active | Shutdown`) list showing container name, short ID/PID, CPU %, and RAM % progress bars when Docker is available on the target host. When Docker is not installed or socket access is denied, renders an explicit unavailable message naming the cause.
 
-1. **CPU Usage**
-   - Real-time data: Overall CPU utilization percentage, 1m / 5m / 15m load averages, and logical core count.
-   - Graph title (question answered): "CPU usage (%) over the last 10 minutes".
-2. **RAM Usage**
-   - Real-time data: Used and total memory in GiB, utilization percentage, available memory, and swap used / total (displayed when total swap > 0).
-   - Graph title (question answered): "Memory usage (%) over the last 10 minutes".
-3. **Disk Used (All Disks)**
-   - Real-time data: Aggregate used / total capacity and percentage across all mounted real disks, plus a per-disk breakdown listing mount point, device or filesystem, used / total, percentage bar, and per-disk health state.
-   - Graph title (question answered): "Aggregate disk usage (%) over the last 10 minutes".
-4. **Network Traffic**
-   - Real-time data: Live aggregate RX (download) and TX (upload) rates in auto-scaled units (`B/s`, `KB/s`, `MB/s`, `GB/s`) excluding loopback (`lo`), plus per-interface breakdown with current RX/TX rates and cumulative totals.
-   - Graph title (question answered): "Network RX and TX throughput over the last 10 minutes".
-5. **Temperature**
-   - Real-time data: Primary CPU, SoC, or package temperature in degrees C, peak sensor reading, and a per-sensor list when multiple hardware sensors exist.
-   - Graph title (question answered): "Primary temperature (C) over the last 10 minutes".
-   - Unavailable sensor handling: When the host kernel exposes no thermal sensors (common in virtual machines, containers, or WSL2), the card displays an explicit unavailable message explaining why no reading exists rather than showing `0 C` or invented numbers.
+### 3.4 `Processes <N>` Tab (HTOP View)
+- Summary header showing total tasks, running tasks, CPU usage bar, RAM usage bar, and 1m / 5m / 15m load averages (or honest `N/A` on Windows where POSIX load average does not exist).
+- Interactive table with columns: `PID`, `USER`, `STATE`, `CPU%`, `MEM%`, `RSS`, `COMMAND`.
+- Client-side sorting by any column header, live text filter by process name/PID/user, and `Pause` / `Resume` live refresh toggle.
 
-### 2.3 Responsive Graph Display Behavior
+### 3.5 `Storage & Sensors` Tab
+- **Mounted Storage Table/List:** Mountpoint or drive letter (`/` on Linux/macOS, `C:\` on Windows), filesystem type, used / total capacity, percentage bar, and warning highlight when usage exceeds threshold.
+- **Thermal Sensors List:** Sensor label and current temperature in C. When a host or VM exposes no hardware thermal sensors, displays the explicit cause instead of `0 C`.
 
-- **Desktop (`>= 1024px`):** Multi-column grid with all 5 card graphs visible inline on initial load.
-- **Tablet (`640px` to `1023px`):** Two-column grid (with the All Disks card spanning full width) and all 5 card graphs visible inline on initial load.
-- **Phone (`< 640px`):** Single-column layout showing real-time numeric data only on each card by default (graphs collapsed). Each card provides a native toggle button (`>= 44x44px` tap target) to expand its graph inline on click or tap, and collapse it on a second click or tap. Cards expand independently so multiple graphs can stay open at once.
-- **Viewport resizing:** Crossing the `640px` boundary switches cleanly between collapsed-by-default phone behavior and always-visible tablet/desktop graphs without hiding desktop/tablet charts or leaving dead controls.
+### 3.6 `Alerts` & `Settings` Views
+- **Alerts View (`Alerts` rail item with unread badge):** Lists active and historical threshold/offline alerts (CPU high, RAM high, Disk high, Temp high, Server offline) with severity, server name, timestamp, and `Acknowledge` button.
+- **Settings View (`Settings` rail item):** Allows editing and persisting global monitoring defaults in SQLite (`offline_timeout_sec`, `retention_hours`, `cpu_warn_pct`, `ram_warn_pct`, `disk_warn_pct`, `temp_warn_c`, `default_traffic_quota_gb`).
 
-### 2.4 Required UI States
+## 4. Functional Requirements: App 2 (`client/`)
 
-Every data surface must handle non-ideal states explicitly:
+- **Zero-Inbound Cross-Platform Agent:** Runs on Linux, macOS, and Windows without opening any listening firewall ports; communicates strictly outbound via HTTP/HTTPS to `DASHBOARD_URL`.
+- **Authentication:** Sends `Authorization: Bearer <AGENT_TOKEN>` and `X-Server-Id: <SERVER_ID>` on every request.
+- **System Collectors:**
+  - OS & Hardware Profile (`hostname`, `osName`, `arch`, `cpuModel`, `cpuCores`, `ramTotalBytes`, `storageTotalBytes`, `primaryIp`, `uptimeSec`).
+  - Live CPU usage %, RAM used/total bytes, CPU temperature C (or `null` + `tempReason`), mounted disks array, interface bandwidth (`rxBps`, `txBps`), and persistent monthly cumulative traffic bytes (`trafficMonthKey`, `rxMonthBytes`, `txMonthBytes`) stored locally so agent restarts do not reset monthly totals.
+  - Process list snapshot (`pid`, `user`, `state`, `cpuPct`, `memPct`, `rssBytes`, `command`) on a 4-5 second cadence.
+  - Optional Docker container status/CPU/RAM probe when Docker is present locally.
+- **Background Execution & Packaging:**
+  - Configurable polling intervals and offline queue/backoff retry when the dashboard is temporarily unreachable.
+  - Service definitions/install helpers for `systemd` (Linux), `launchd` (macOS), Task Scheduler / Windows Service wrapper (Windows), PM2, plus Node Single Executable Application (SEA) build configuration.
+- **Safe Dry-Run Command Execution:**
+  - Polls pending commands returned inside `POST /api/agent/telemetry` responses.
+  - Validates command (`stop` or `restart`), appends a timestamped dry-run entry to `client/data/command-audit.log`, and posts completion status to `POST /api/agent/commands/:commandId/ack`.
 
-- **Loading state:** Shown before the first snapshot arrives, naming what is loading ("Connecting to host metrics stream").
-- **Warming-up / empty graph state:** Shown when fewer than 2 samples exist in history, explaining that live samples are accumulating.
-- **Sensor-unavailable state:** Shown when hardware metrics (such as thermal zones) are absent on the host, naming the reason.
-- **Connection error state:** Shown when SSE reconnection fails or snapshot fetch errors out, naming the failure and providing a working Retry button.
+## 5. Non-Functional Requirements
 
-### 2.5 Health Threshold Rules
+- **Honesty & Data Integrity (`antislop` R-17, R-38):** Never display synthetic series, `0 C` fallback temperatures, or fabricated server metrics. Missing sensors or offline hosts render explicit states.
+- **Accessibility & Contrast (`antislop` R-25, R-32, R-39):** All text pairs meet WCAG AA (`>= 4.5:1` normal, `>= 3.0:1` large/non-text). Native `<button>` and `<a href>` semantics, full keyboard navigation, and `>= 44x44px` phone touch targets.
+- **Responsive Design:** Three-state layout across Desktop (`>= 1120px`), Tablet (`768px` to `1119px`), and Phone (`< 768px`) with zero horizontal overflow and clean `200%` zoom.
+- **Security:** `dashboard/` binds `127.0.0.1` by default, serves strict CSP (`script-src 'self'`), signs cookies with `timingSafeEqual`, hashes agent tokens at rest, and caps SSE connections and JSON payloads.
 
-| Metric | Warning | Critical | Notes |
-|---|---|---|---|
-| CPU Usage | `>= 80%` | `>= 95%` | Based on overall delta CPU utilization |
-| RAM Usage | `>= 80%` | `>= 95%` | Based on `(MemTotal - MemAvailable) / MemTotal` |
-| Disk Used (per real mount) | `>= 80%` | `>= 92%` | Worst individual real disk sets the Disk card state |
-| Temperature | `>= 75 C` | `>= 85 C` | Evaluated only when sensors are available |
-| Network | No active non-loopback interface | N/A | Informational (`Healthy` when readable) |
+## 6. v1 Non-Goals (Explicitly Out of Scope)
 
-Overall server health equals the highest active severity (`Critical` > `Warning` > `Healthy`) across available metrics.
+- Real destructive OS `shutdown` / `reboot` execution on remote hosts (dry-run audit only in v1).
+- Billing, invoicing, backup orchestration, or firewall rule editing (`Finances`, `Backups`, `Firewall` from the generic reference mockup).
+- Multi-tenant RBAC or OAuth/SSO providers (single operator credential in v1).
+- Remote interactive shell / SSH terminal inside the browser.
 
-## 3. Non-Functional Requirements
-
-- **Low overhead:** Designed for small VPS instances, mini PCs, and Raspberry Pi hosts; avoids spawning shell subprocesses on each poll tick.
-- **Offline LAN ready:** Zero external CDN fonts, scripts, or chart libraries. All assets are served locally by Node.js.
-- **Accessibility:** Meets WCAG AA contrast (`>= 4.5:1` for normal text, `>= 3:1` for large text and UI boundaries) and full keyboard operability in both light and dark modes.
-- **Safe network default:** Binds to `127.0.0.1:3000` by default; `HOST` and `PORT` are configurable via environment variables for LAN or reverse-proxy exposure.
-
-## 4. v1 Out of Scope (Deferred)
-
-- Multi-user role management, self-registration, or password-reset flows (v1 uses a single configured admin username and password via environment variables).
-- Multi-host aggregation or remote collector agents.
-- Persistent database retention (v1 keeps a 10-minute in-memory ring buffer).
-- Alert webhooks, email notifications, process killing, or web terminal access.
-
-## 5. Acceptance Criteria
-
-1. Unauthenticated visits to `/` redirect to `/login`; signing in with valid credentials sets a 1-hour `HttpOnly` session cookie and opens the dashboard.
-2. Running the Node.js server serves the dashboard and live `/api/stream` telemetry with all 5 metric cards updating at the configured interval.
-2. All mounted real disks appear in the Disk card with accurate aggregate and per-mount usage, excluding virtual pseudo-filesystems and duplicate bind mounts.
-3. Network traffic displays live RX/TX throughput and interface breakdown excluding `lo`.
-4. Temperature renders live sensor readings when exposed by Linux sysfs, or an honest unavailable state when absent.
-5. Desktop (`>= 1024px`) and tablet (`640px` to `1023px`) show all 5 graphs on load; phone (`< 640px`) hides graphs by default and expands/collapses each card's graph inline on tap or click.
-6. Pause/Resume freezes and resumes live updates; Light/Dark theme toggle switches all surfaces cleanly; keyboard navigation (`Tab`, `Enter`, `Space`) operates all interactive controls with visible focus rings.

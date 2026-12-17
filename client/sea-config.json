@@ -1,0 +1,8 @@
+{
+  "main": "src/index.js",
+  "output": "dist/home-panel-client.blob",
+  "disableExperimentalSEAWarning": true,
+  "useSnapshot": false,
+  "useCodeCache": true
+}
+

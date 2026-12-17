@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - home-panel</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/login.js" defer></script>
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-brand-pane" aria-label="Product overview">
+      <div>
+        <p class="login-brand-title">home-panel</p>
+        <p class="login-brand-tagline">Manage your home server in your own panel</p>
+      </div>
+      <p class="login-brand-note">
+        Central monitoring console for Linux, macOS, and Windows client nodes.
+      </p>
+    </section>
+
+    <section class="login-form-pane">
+      <div class="login-card">
+        <h1>Operator Sign In</h1>
+        <p class="login-subtitle">Enter your panel credentials to view connected servers.</p>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required value="admin">
+          </div>
+
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+
+          <button id="login-submit" class="btn btn-lime btn-block" type="submit">
+            Sign in
+          </button>
+
+          <div id="login-error" class="form-feedback form-feedback--error hidden" role="alert"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

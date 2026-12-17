@@ -1,0 +1,15 @@
+{
+  "name": "home-panel-dashboard",
+  "version": "1.0.0",
+  "description": "Manage your home server in your own panel - central dashboard API and SQLite store",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  }
+}
+

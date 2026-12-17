@@ -1,0 +1,16 @@
+{
+  "name": "home-panel-client",
+  "version": "1.0.0",
+  "description": "Manage your home server in your own panel - cross-platform telemetry client",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "once": "node src/index.js --once",
+    "test": "node --test test/*.test.js"
+  }
+}
+

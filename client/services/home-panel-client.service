@@ -1,0 +1,16 @@
+[Unit]
+Description=home-panel Cross-Platform Monitoring Client
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/home-panel/client
+EnvironmentFile=/opt/home-panel/client/.env
+ExecStart=/usr/bin/env node /opt/home-panel/client/src/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
