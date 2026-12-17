@@ -18,6 +18,7 @@ test('buildClientInstallCommand generates single-line GitHub client-only install
     assert.ok(cmd.includes('DASHBOARD_URL=http://192.168.1.10:3000'));
     assert.ok(cmd.includes('SERVER_ID=srv-123'));
     assert.ok(cmd.includes('AGENT_TOKEN=tok-abc'));
+    assert.ok(!cmd.includes('PORT=3001'));
     assert.ok(cmd.includes('src/index.js'));
   }
 });
@@ -38,6 +39,11 @@ test('buildClientInstallCommand generates single-line PowerShell client-only ins
   assert.ok(cmd.includes('DASHBOARD_URL=http://192.168.1.10:3000'));
   assert.ok(cmd.includes('SERVER_ID=srv-123'));
   assert.ok(cmd.includes('AGENT_TOKEN=tok-abc'));
+  assert.ok(!cmd.includes('PORT=3001'));
+  assert.ok(cmd.includes('-RedirectStandardOutput'));
+  assert.ok(cmd.includes('-RedirectStandardError'));
+  assert.ok(cmd.includes('client.log'));
+  assert.ok(cmd.includes('client.err.log'));
   assert.ok(cmd.includes('Start-Process'));
 });
 

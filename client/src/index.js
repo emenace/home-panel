@@ -82,6 +82,10 @@ if (!config.once && config.port) {
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end('{"ok":false,"error":"Not found"}');
   });
+  statusServer.on('error', (err) => {
+    console.warn(`[home-panel-client] status port unavailable (${err.code}); continuing telemetry without local HTTP status port`);
+    statusServer = null;
+  });
   statusServer.listen(config.port, config.host, () => {
     console.log(`[home-panel-client] status endpoint listening on http://${config.host}:${config.port}`);
   });

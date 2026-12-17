@@ -30,9 +30,7 @@ export function buildClientInstallCommand({
     const envLines = [
       `DASHBOARD_URL=${cleanUrl}`,
       `SERVER_ID=${serverId}`,
-      `AGENT_TOKEN=${agentToken}`,
-      'HOST=127.0.0.1',
-      'PORT=3001'
+      `AGENT_TOKEN=${agentToken}`
     ]
       .map(quotePowerShell)
       .join(',');
@@ -50,7 +48,7 @@ export function buildClientInstallCommand({
       `Copy-Item -Path (Join-Path $x ${quotePowerShell(`${archiveRoot}\\client\\*`)}) -Destination $d -Recurse -Force;` +
       `Remove-Item $z,$x -Recurse -Force;` +
       `Set-Content -Path (Join-Path $d '.env') -Value @(${envLines}) -Encoding Ascii;` +
-      `Start-Process -FilePath node -ArgumentList 'src\\index.js' -WorkingDirectory $d -WindowStyle Hidden`
+      `Start-Process -FilePath node -ArgumentList 'src\\index.js' -WorkingDirectory $d -RedirectStandardOutput (Join-Path $d 'client.log') -RedirectStandardError (Join-Path $d 'client.err.log') -WindowStyle Hidden`
     );
   }
 
@@ -60,7 +58,7 @@ export function buildClientInstallCommand({
   return (
     `mkdir -p "$HOME/home-panel-client" && ` +
     `curl -fsSL ${quotePosix(tarUrl)} | tar -xz --strip-components=2 -C "$HOME/home-panel-client" ${quotePosix(clientEntry)} && ` +
-    `printf '%s\\n' ${quotePosix(`DASHBOARD_URL=${cleanUrl}`)} ${quotePosix(`SERVER_ID=${serverId}`)} ${quotePosix(`AGENT_TOKEN=${agentToken}`)} 'HOST=127.0.0.1' 'PORT=3001' > "$HOME/home-panel-client/.env" && ` +
+    `printf '%s\\n' ${quotePosix(`DASHBOARD_URL=${cleanUrl}`)} ${quotePosix(`SERVER_ID=${serverId}`)} ${quotePosix(`AGENT_TOKEN=${agentToken}`)} > "$HOME/home-panel-client/.env" && ` +
     `cd "$HOME/home-panel-client" && ` +
     `if command -v pm2 >/dev/null 2>&1; then pm2 delete home-panel-client >/dev/null 2>&1 || true; pm2 start services/ecosystem.config.cjs; else nohup node src/index.js > client.log 2>&1 & fi`
   );
