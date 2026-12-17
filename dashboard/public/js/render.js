@@ -157,10 +157,11 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
       ? `${formatBytesCompact(ramUsed)} / ${formatBytesCompact(ramTotal)}`
       : 'Unavailable';
 
-  const tempDisplay =
-    typeof latest?.tempC === 'number'
-      ? `${latest.tempC.toFixed(1)} C`
-      : `Unavailable (${latest?.tempReason || 'no sensor'})`;
+  const hasTemp = typeof latest?.tempC === 'number' && Number.isFinite(latest.tempC);
+  const tempDisplay = hasTemp ? `${latest.tempC.toFixed(1)} C` : '-';
+  const tempTitle = hasTemp
+    ? ''
+    : ` title="${escapeHtml(latest?.tempReason || 'Temperature unavailable')}"`;
 
   const quotaGb = server.trafficQuotaGb ?? settings.default_traffic_quota_gb ?? null;
   const monthBytes =
@@ -212,7 +213,7 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
             <dt>IP</dt>
             <dd class="mono-num">${escapeHtml(server.primaryIp || 'Unavailable')}</dd>
             <dt>Temp</dt>
-            <dd>${escapeHtml(tempDisplay)}</dd>
+            <dd${tempTitle}>${escapeHtml(tempDisplay)}</dd>
             <dt>Uptime</dt>
             <dd class="mono-num">${escapeHtml(formatUptime(server.uptimeSec))}</dd>
           </dl>
@@ -437,7 +438,7 @@ export function renderStorageView(detail) {
       <div class="panel-header">
         <h2 class="panel-title">Thermal Sensors</h2>
         <span class="panel-meta">${
-          typeof latest?.tempC === 'number' ? `${latest.tempC.toFixed(1)} C package` : 'Unavailable'
+          typeof latest?.tempC === 'number' ? `${latest.tempC.toFixed(1)} C package` : '-'
         }</span>
       </div>
       ${sensorHtml}

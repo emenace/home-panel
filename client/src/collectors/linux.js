@@ -180,6 +180,39 @@ export function createLinuxCollector() {
 
   async function readThermals() {
     const sensors = [];
+
+    try {
+      const hwmonDir = '/sys/class/hwmon';
+      const hwmons = await fs.readdir(hwmonDir).catch(() => []);
+      for (const hm of hwmons) {
+        const base = path.join(hwmonDir, hm);
+        const name = (await fs.readFile(path.join(base, 'name'), 'utf8').catch(() => hm)).trim();
+        const files = await fs.readdir(base).catch(() => []);
+        for (const f of files) {
+          const m = /^temp(\d+)_input$/.exec(f);
+          if (!m) continue;
+          try {
+            const tempRaw = await fs.readFile(path.join(base, f), 'utf8');
+            const labelRaw = await fs
+              .readFile(path.join(base, `temp${m[1]}_label`), 'utf8')
+              .catch(() => '');
+            const milliC = Number.parseFloat(tempRaw.trim());
+            const tempC = Number((milliC > 1000 ? milliC / 1000 : milliC).toFixed(1));
+            if (Number.isFinite(tempC) && tempC >= 5 && tempC <= 130) {
+              sensors.push({
+                label: labelRaw.trim() ? `${name}: ${labelRaw.trim()}` : name,
+                tempC
+              });
+            }
+          } catch {
+            // Skip unreadable hwmon sensor file.
+          }
+        }
+      }
+    } catch {
+      // Ignore missing sysfs hwmon directory.
+    }
+
     try {
       const thermalDir = '/sys/class/thermal';
       const entries = await fs.readdir(thermalDir).catch(() => []);
@@ -189,10 +222,11 @@ export function createLinuxCollector() {
           const tempRaw = await fs.readFile(path.join(thermalDir, entry, 'temp'), 'utf8');
           const typeRaw = await fs.readFile(path.join(thermalDir, entry, 'type'), 'utf8').catch(() => entry);
           const milliC = Number.parseFloat(tempRaw.trim());
-          if (Number.isFinite(milliC) && milliC > -40000 && milliC < 200000) {
+          const tempC = Number((milliC > 1000 ? milliC / 1000 : milliC).toFixed(1));
+          if (Number.isFinite(tempC) && tempC >= 5 && tempC <= 130) {
             sensors.push({
               label: typeRaw.trim() || entry,
-              tempC: Number((milliC > 1000 ? milliC / 1000 : milliC).toFixed(1))
+              tempC
             });
           }
         } catch {
@@ -206,13 +240,14 @@ export function createLinuxCollector() {
     if (sensors.length === 0) {
       return {
         tempC: null,
-        tempReason: 'No Linux thermal sensors exposed under /sys/class/thermal',
+        tempReason: 'No Linux CPU thermal sensors exposed under /sys/class/hwmon or /sys/class/thermal',
         sensors: []
       };
     }
 
     const pkg =
-      sensors.find((s) => /x86_pkg|cpu|tctl|tdie|soc/i.test(s.label)) || sensors[0];
+      sensors.find((s) => /coretemp|k10temp|zenpower|x86_pkg|tctl|tdie|package|cpu/i.test(s.label)) ||
+      sensors[0];
     return {
       tempC: pkg.tempC,
       tempReason: null,

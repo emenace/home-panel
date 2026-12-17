@@ -44,25 +44,53 @@ export function parseWinNetStatsJson(jsonText) {
   return { rxBytes, txBytes };
 }
 
+const CPU_LHM_RE = /cpu\s*package|tctl|tdie|core\s*(max|average)|cpu\s*core|cpu/i;
+const CPU_ACPI_RE = /cpu|proc|thrm|tz00|tz01/i;
+
+function isPlausibleCpuTemp(tempC) {
+  return typeof tempC === 'number' && Number.isFinite(tempC) && tempC >= 20 && tempC <= 130;
+}
+
 export function parseWinThermalJson(jsonText) {
   const rows = toArray(JSON.parse(jsonText));
-  const sensors = [];
+  const hwSensors = [];
+  const acpiCpuSensors = [];
+
   for (const row of rows) {
+    if (typeof row.TempC === 'number' || (row.Label && row.TempC !== undefined)) {
+      const tempC = Number(Number(row.TempC).toFixed(1));
+      const label = String(row.Label || 'CPU Sensor');
+      if (isPlausibleCpuTemp(tempC)) {
+        hwSensors.push({ label, tempC });
+      }
+      continue;
+    }
+
     const tenthsKelvin = Number(row.CurrentTemperature);
     if (!Number.isFinite(tenthsKelvin) || tenthsKelvin <= 0) continue;
     const tempC = Number((tenthsKelvin / 10 - 273.15).toFixed(1));
-    if (tempC > -40 && tempC < 200) {
-      sensors.push({ label: String(row.InstanceName || 'ACPI Zone'), tempC });
+    const label = String(row.InstanceName || 'ACPI Zone');
+    // Reject BIOS stub thermal zones (e.g. TZ10/UAD0 stuck at 2900 dK = 16.9 C).
+    if (CPU_ACPI_RE.test(label) && isPlausibleCpuTemp(tempC)) {
+      acpiCpuSensors.push({ label, tempC });
     }
   }
-  if (sensors.length === 0) {
-    return {
-      tempC: null,
-      tempReason: 'Windows ACPI thermal zones did not return valid readings',
-      sensors: []
-    };
+
+  if (hwSensors.length > 0) {
+    const primary = hwSensors.find((s) => CPU_LHM_RE.test(s.label)) || hwSensors[0];
+    return { tempC: primary.tempC, tempReason: null, sensors: hwSensors.slice(0, 16) };
   }
-  return { tempC: sensors[0].tempC, tempReason: null, sensors };
+
+  if (acpiCpuSensors.length > 0) {
+    return { tempC: acpiCpuSensors[0].tempC, tempReason: null, sensors: acpiCpuSensors.slice(0, 16) };
+  }
+
+  return {
+    tempC: null,
+    tempReason:
+      'No CPU temperature sensor available (run LibreHardwareMonitor or OpenHardwareMonitor on Windows for CPU DTS readings)',
+    sensors: []
+  };
 }
 
 export function parseWinProcessesJson(jsonText, ramTotalBytes = os.totalmem()) {
@@ -138,13 +166,18 @@ export function createWin32Collector() {
 
   async function readThermals() {
     try {
-      const out = await runPowerShell(
-        'Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature | Select-Object InstanceName,CurrentTemperature | ConvertTo-Json -Compress'
-      );
-      if (!out) {
+      const script = [
+        '$s=@()',
+        "foreach($ns in 'root/LibreHardwareMonitor','root/OpenHardwareMonitor'){try{$rows=Get-CimInstance -Namespace $ns -ClassName Sensor -Filter \"SensorType='Temperature'\" -ErrorAction Stop;foreach($r in $rows){$s+=[pscustomobject]@{Source=$ns;Label=$r.Name;TempC=[double]$r.Value}}}catch{}}",
+        "if($s.Count -eq 0){try{$rows=Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction Stop;foreach($r in $rows){$s+=[pscustomobject]@{Source='ACPI';InstanceName=$r.InstanceName;CurrentTemperature=$r.CurrentTemperature}}}catch{}}",
+        '$s|ConvertTo-Json -Compress'
+      ].join(';');
+      const out = await runPowerShell(script);
+      if (!out || out === 'null' || out === '[]') {
         return {
           tempC: null,
-          tempReason: 'Windows ACPI thermal WMI returned empty output',
+          tempReason:
+            'No CPU temperature sensor available (run LibreHardwareMonitor or OpenHardwareMonitor on Windows for CPU DTS readings)',
           sensors: []
         };
       }
@@ -152,7 +185,7 @@ export function createWin32Collector() {
     } catch {
       return {
         tempC: null,
-        tempReason: 'Windows thermal sensors require elevated WMI access or hardware support',
+        tempReason: 'Windows CPU temperature sensors require LibreHardwareMonitor or elevated WMI access',
         sensors: []
       };
     }

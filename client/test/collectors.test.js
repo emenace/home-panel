@@ -94,6 +94,23 @@ test('Windows pure parsers decode PowerShell JSON for disks, net, thermal, and p
   const therm = parseWinThermalJson(JSON.stringify({ InstanceName: 'ACPI\\TZ00', CurrentTemperature: 3182 }));
   assert.equal(therm.tempC, 45.1);
 
+  const lhm = parseWinThermalJson(
+    JSON.stringify([
+      { Source: 'root/LibreHardwareMonitor', Label: 'GPU Core', TempC: 41.0 },
+      { Source: 'root/LibreHardwareMonitor', Label: 'CPU Package', TempC: 54.5 }
+    ])
+  );
+  assert.equal(lhm.tempC, 54.5);
+
+  const stubAcpi = parseWinThermalJson(
+    JSON.stringify([
+      { Source: 'ACPI', InstanceName: 'ACPI\\ThermalZone\\TZ10_0', CurrentTemperature: 2900 },
+      { Source: 'ACPI', InstanceName: 'ACPI\\ThermalZone\\UAD0_0', CurrentTemperature: 2900 }
+    ])
+  );
+  assert.equal(stubAcpi.tempC, null);
+  assert.equal(stubAcpi.sensors.length, 0);
+
   const procs = parseWinProcessesJson(
     JSON.stringify([{ Id: 88, ProcessName: 'node', WorkingSet64: 104857600, Responding: true }]),
     1048576000
