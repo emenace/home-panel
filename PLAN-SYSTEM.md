@@ -8,7 +8,7 @@ This document defines every development part for `home-panel`, tracks task compl
 |---|---|---|---|---|
 | **Part 0** | Workspace Reset & System Specifications | Complete (Auto-Verified) | Required docs + zero em-dash/link check + WCAG AA contrast | Auto-Verified (2026-12-17) |
 | **Part 1** | Dashboard Core, SQLite DB, Auth & Agent API | Complete (Auto-Verified) | `7/7` `node --test` + live server smoke check | Auto-Verified (2026-12-17) |
-| **Part 2** | Cross-Platform Client App (`Linux`/`macOS`/`Windows`) | Pending | `node --test` (cross-OS fixtures, stateStore, dry-run) | Pending |
+| **Part 2** | Cross-Platform Client App (`Linux`/`macOS`/`Windows`) | Complete (Auto-Verified) | `6/6` `node --test` + live E2E `--once` & dry-run ack | Auto-Verified (2026-12-17) |
 | **Part 3** | Dashboard UI Shell, Reference Overview & Dry-Run Controls | Pending | Live server + automated click-through & contrast audit | Pending |
 | **Part 4** | HTOP Processes, Storage & Sensors, Alerts & Settings UI | Pending | Live server + full R-35 responsive/zoom/a11y gate | Pending |
 | **Part 5** | PM2 Config, Client Service/SEA Packaging & E2E Sign-off | Pending | Full `dashboard/` + `client/` + PM2 live verification | Pending |
@@ -75,7 +75,7 @@ This document defines every development part for `home-panel`, tracks task compl
 
 ## Part 2: Cross-Platform Client App (`client/`)
 
-**Status:** `Pending`
+**Status:** `Complete (Auto-Verified)`
 **Objective:** Build the lightweight Node.js Client App supporting Linux, macOS, and Windows with system collectors, persistent monthly traffic tracking, HTOP process snapshots, optional Docker probe, and dry-run command auditing.
 
 ### Planned Deliverables
@@ -85,12 +85,12 @@ This document defines every development part for `home-panel`, tracks task compl
 - `client/test/*.test.js`
 
 ### Task Checklist
-- [ ] Initialize `client/package.json`, `.env.example`, and `config.js`.
-- [ ] Implement `common.js`, `linux.js` (`/proc` + `/sys` + `statfs`), `darwin.js` (`vm_stat`, `df`, `netstat`, `ps`), and `win32.js` (Node `os` + PowerShell CIM/`Get-Process` adapters).
-- [ ] Implement `docker.js` optional container probe (Unix socket on Linux/macOS, named pipe on Windows) with graceful unavailable reporting.
-- [ ] Implement `stateStore.js` (persistent monthly cumulative rx/tx byte counters) and `commands.js` (dry-run `stop`/`restart` audit log + ack).
-- [ ] Implement `transport.js` and `index.js` (tiered fast/medium/slow scheduler + exponential backoff).
-- [ ] Write and run `node --test` fixture tests covering Linux, macOS, and Windows parsers plus `commands.js` and `stateStore.js`.
+- [x] Initialize `client/package.json`, `.env.example`, and `config.js`.
+- [x] Implement `common.js`, `linux.js` (`/proc` + `/sys` + `statfs`), `darwin.js` (`vm_stat`, `df`, `netstat`, `ps`), and `win32.js` (Node `os` + PowerShell CIM/`Get-Process` adapters).
+- [x] Implement `docker.js` optional container probe (Unix socket on Linux/macOS, named pipe on Windows) with graceful unavailable reporting.
+- [x] Implement `stateStore.js` (persistent monthly cumulative rx/tx byte counters) and `commands.js` (dry-run `stop`/`restart` audit log + ack).
+- [x] Implement `transport.js` and `index.js` (tiered fast/medium/slow scheduler + exponential backoff).
+- [x] Write and run `node --test` fixture tests covering Linux, macOS, and Windows parsers plus `commands.js` and `stateStore.js`.
 
 ### Automated System Verification Gate (Part 2)
 1. Run `cd client && npm test` and verify pure parser fixtures pass for Linux, macOS, and Windows alongside `stateStore` and dry-run `commands`.
@@ -172,6 +172,7 @@ This document defines every development part for `home-panel`, tracks task compl
 - **2026-12-17 (Part 0):** Deleted all previous v0 files except `.git` and `README.md`. Created fresh `.gitignore`, `README.md`, `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `AGENTS.md`, and `PLAN-SYSTEM.md` for the two-app `home-panel` system (`dashboard/` + `client/`). Verified WCAG AA contrast ratios via `contrast-check.py`, zero em dashes across all docs, and clean workspace state. Committed and pushed Part 0 docs to `origin/development` (`5e729ce`).
 - **2026-12-17 (Part 1):** Implemented `dashboard/` core backend (`package.json`, `.env.example`, `ecosystem.config.cjs`, `src/config.js`, `src/index.js`, `src/db/database.js`, `src/db/repository.js`, `src/server/auth.js`, `src/server/sse.js`, `src/server/static.js`, `src/server/evaluator.js`, `src/server/httpServer.js`, `src/routes/authRoutes.js`, `src/routes/agentRoutes.js`, `src/routes/apiRoutes.js`) and test suites (`test/database.test.js`, `test/auth.test.js`, `test/api.test.js`). Ran `cd dashboard && npm test` (`7/7` passing) plus live server smoke check (`GET /api/health`, login, server create, agent register, telemetry ingest, `GET /api/servers` showing `active`).
 - **2026-12-17 (Rules & Part 0/1 Automated Re-Verification):** Updated `AGENTS.md`, `PLAN-SYSTEM.md`, `DESIGN.md`, and `README.md` to replace manual owner verification pauses with automated system verification gates and added the explicit no-auto-commit rule. Re-ran automated Part 0 verification (required docs, `.git` check, zero em-dash check across docs + code, relative link check, `DESIGN.md` `:root` + WCAG AA contrast checks) and Part 1 tests (`7/7` pass).
+- **2026-12-17 (Part 2):** Implemented cross-platform Node.js Client App (`client/package.json`, `.env.example`, `src/config.js`, `src/stateStore.js`, `src/commands.js`, `src/transport.js`, `src/index.js`, and `src/collectors/{common,linux,darwin,win32,docker,index}.js`) plus fixture tests (`test/{collectors,stateStore,commands}.test.js`). Verified `cd client && npm test` (`6/6` pass) and live E2E `--once` sync against `dashboard/` (`active`, `Ubuntu 26.04.1 LTS`, `4` cores, `2` disks, `77` `/proc` processes, dry-run `restart` acknowledged and written to `command-audit.log`).
 
 ---
 
