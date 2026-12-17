@@ -56,3 +56,4 @@ test('renderOverview displays formatted temperature when valid tempC is present'
   const overviewHtml = renderOverview(detail);
   assert.ok(overviewHtml.includes('48.5 C'));
 });
+
