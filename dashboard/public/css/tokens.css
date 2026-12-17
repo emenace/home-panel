@@ -1,0 +1,58 @@
+:root {
+  /* Navigation Rail (Obsidian) */
+  --rail-bg: #0B0C0B;
+  --rail-surface-hover: #171A18;
+  --rail-fg: #F4F6F5;
+  --rail-brand: #A6B0AC;
+  --rail-divider: #202421;
+
+  /* Acid-Lime Accent (Active Rail Item & Primary CTA) */
+  --accent-lime: #C6F36A;
+  --accent-lime-hover: #B9E85A;
+  --accent-lime-ink: #0B0C0B;
+
+  /* Forest Pine (Selected Server, Active Tab, Primary Telemetry) */
+  --pine-deep: #13322B;
+  --pine-hover: #194138;
+  --pine-pill-bg: #1E433B;
+  --pine-pill-fg: #D7E5E0;
+  --pine-muted: #B7CBC4;
+  --pine-chart: #0E5245;
+  --pine-line: #225246;
+  --pine-area-fill: rgba(14, 82, 69, 0.08);
+  --pine-upload: #486860;
+  --pine-upload-fill: rgba(72, 104, 96, 0.08);
+
+  /* Light Workspaces & Surfaces */
+  --list-bg: #F7F8F7;
+  --list-hover: #EDF0EE;
+  --canvas-bg: #FFFFFF;
+  --surface-subtle: #EFF1F0;
+  --surface-subtle-hover: #E3E7E5;
+  --pill-bg: #E8ECEA;
+  --pill-fg: #3E4A45;
+  --track-bg: #E6E8E7;
+
+  /* Typography & Structural Borders */
+  --ink-primary: #111614;
+  --ink-secondary: #525E59;
+  --border-hairline: #E6E8E7;
+  --border-control: #727F7A;
+
+  /* Semantic Status */
+  --status-ok: #0E5245;
+  --status-warn: #9A5B00;
+  --status-danger: #B91C1C;
+  --badge-alert-bg: #C92A2A;
+  --badge-alert-fg: #FFFFFF;
+
+  /* Radii */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+}

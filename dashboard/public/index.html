@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>home-panel - Manage your home server in your own panel</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to workspace</a>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <nav id="rail-nav" class="rail" aria-label="Primary navigation">
+      <div class="rail-top">
+        <div class="rail-brand">
+          <div class="rail-brand-text">
+            <p class="rail-brand-name">home-panel</p>
+            <p class="rail-brand-sub">Manage your home server</p>
+          </div>
+          <button id="rail-close-btn" class="btn btn-subtle btn-icon mobile-menu-trigger" type="button" aria-label="Close navigation menu">
+            X
+          </button>
+        </div>
+
+        <ul class="rail-nav-list">
+          <li class="rail-nav-row">
+            <button id="nav-servers" class="rail-nav-btn rail-nav-btn--active" type="button" data-view="servers">
+              <span class="rail-nav-main">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="2" y="2.5" width="12" height="4.5" stroke="currentColor" stroke-width="1.4"/>
+                  <rect x="2" y="9" width="12" height="4.5" stroke="currentColor" stroke-width="1.4"/>
+                  <circle cx="4.5" cy="4.75" r="0.8" fill="currentColor"/>
+                  <circle cx="4.5" cy="11.25" r="0.8" fill="currentColor"/>
+                </svg>
+                <span class="rail-nav-label">Servers</span>
+              </span>
+            </button>
+            <button id="rail-add-btn" class="rail-quick-add rail-quick-add--active" type="button" aria-label="Add server" title="Add server">
+              +
+            </button>
+          </li>
+
+          <li class="rail-nav-row">
+            <button id="nav-alerts" class="rail-nav-btn" type="button" data-view="alerts">
+              <span class="rail-nav-main">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 2a3.5 3.5 0 0 0-3.5 3.5v2.7L3.2 10.5h9.6L11.5 8.2V5.5A3.5 3.5 0 0 0 8 2Z" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M6.6 12a1.4 1.4 0 0 0 2.8 0" stroke="currentColor" stroke-width="1.4"/>
+                </svg>
+                <span class="rail-nav-label">Alerts</span>
+              </span>
+              <span id="rail-alert-badge" class="rail-badge hidden" aria-label="Open alerts count">0</span>
+            </button>
+          </li>
+
+          <li class="rail-nav-row">
+            <button id="nav-settings" class="rail-nav-btn" type="button" data-view="settings">
+              <span class="rail-nav-main">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.4"/>
+                </svg>
+                <span class="rail-nav-label">Settings</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="rail-footer">
+        <div class="rail-operator">
+          <div id="operator-avatar" class="rail-avatar" aria-hidden="true">A</div>
+          <div class="rail-operator-meta">
+            <div id="operator-name" class="rail-operator-name">Operator</div>
+            <div class="rail-operator-role">Signed in</div>
+          </div>
+        </div>
+        <button id="logout-btn" class="rail-logout-btn" type="button">
+          <span class="rail-logout-text">Sign out</span>
+        </button>
+      </div>
+    </nav>
+
+    <aside id="server-pane" class="server-pane" aria-label="Server directory">
+      <div id="server-list-scroll" class="server-pane-scroll">
+        <section class="server-group" aria-labelledby="heading-active-servers">
+          <h2 id="heading-active-servers" class="server-group-title">
+            Active servers <span id="active-servers-count" class="server-group-count">0</span>
+          </h2>
+          <ul id="active-servers-list" class="server-list"></ul>
+          <p id="active-servers-empty" class="server-empty-hint hidden">No active servers reporting.</p>
+        </section>
+
+        <section class="server-group" aria-labelledby="heading-shutdown-servers">
+          <h2 id="heading-shutdown-servers" class="server-group-title">
+            Shutdown servers <span id="shutdown-servers-count" class="server-group-count">0</span>
+          </h2>
+          <ul id="shutdown-servers-list" class="server-list"></ul>
+          <p id="shutdown-servers-empty" class="server-empty-hint hidden">No offline or pending servers.</p>
+        </section>
+      </div>
+
+      <div class="server-pane-footer">
+        <button id="add-server-btn" class="btn btn-lime add-server-cta" type="button">
+          + ADD SERVER
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="mobile-topbar">
+        <button id="mobile-menu-btn" class="btn btn-subtle mobile-menu-trigger" type="button" aria-expanded="false" aria-controls="rail-nav">
+          Menu
+        </button>
+        <span class="panel-title">home-panel</span>
+        <button id="mobile-servers-btn" class="btn btn-pine" type="button" aria-expanded="false" aria-controls="server-pane">
+          Servers
+        </button>
+      </header>
+
+      <div id="workspace-topbar" class="workspace-topbar">
+        <div id="server-tabs" class="workspace-tabs" role="tablist" aria-label="Server views">
+          <button id="tab-overview" class="tab-btn tab-btn--active" type="button" role="tab" aria-selected="true" data-tab="overview">
+            Overview
+          </button>
+          <button id="tab-processes" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="processes">
+            Processes <span id="tab-processes-count" class="tab-count">0</span>
+          </button>
+          <button id="tab-storage" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="storage">
+            Storage &amp; Sensors
+          </button>
+        </div>
+
+        <div class="workspace-tools">
+          <span id="sse-indicator" class="sse-status" aria-live="polite">
+            <span id="sse-dot" class="sse-dot" aria-hidden="true"></span>
+            <span id="sse-label">Live</span>
+          </span>
+          <button id="server-settings-btn" class="btn btn-subtle btn-icon" type="button" aria-label="Server settings" title="Server settings">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.4"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <main id="main-content" class="workspace-body" tabindex="-1">
+        <div id="global-notice" class="notice-banner hidden" role="status"></div>
+        <div id="workspace-content"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add Server Modal -->
+  <div id="modal-add-server" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-add-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-add-title">Add Server</h2>
+        <button class="btn btn-subtle btn-icon modal-close" type="button" aria-label="Close Add Server dialog" data-close-modal="modal-add-server">X</button>
+      </div>
+
+      <form id="add-server-form">
+        <div class="field">
+          <label for="add-server-name">Server name</label>
+          <input id="add-server-name" name="name" type="text" maxlength="64" required placeholder="e.g. proxmox-main">
+        </div>
+        <div class="field">
+          <label for="add-server-quota">Monthly traffic quota (GB, optional)</label>
+          <input id="add-server-quota" name="trafficQuotaGb" type="number" min="1" max="1000000" step="1" placeholder="Leave blank for global default">
+        </div>
+        <div id="add-server-error" class="form-feedback form-feedback--error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" data-close-modal="modal-add-server">Cancel</button>
+          <button id="add-server-submit" class="btn btn-lime" type="submit">Create Server</button>
+        </div>
+      </form>
+
+      <div id="add-server-token-view" class="hidden">
+        <p>Copy this one-time agent token now. It is stored hashed and cannot be shown again.</p>
+        <div id="new-server-token-box" class="token-box"></div>
+        <div class="field-hint">Run on the target Linux, macOS, or Windows node inside <code>client/</code>:</div>
+        <div id="new-server-cmd-box" class="token-box"></div>
+        <div class="modal-actions">
+          <button id="copy-token-btn" class="btn btn-subtle" type="button">Copy Token</button>
+          <button id="copy-cmd-btn" class="btn btn-subtle" type="button">Copy Command</button>
+          <button class="btn btn-pine" type="button" data-close-modal="modal-add-server">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dry-Run Power Confirmation Modal -->
+  <div id="modal-confirm-power" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-power-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-power-title">Confirm Action</h2>
+        <button class="btn btn-subtle btn-icon modal-close" type="button" aria-label="Close confirmation dialog" data-close-modal="modal-confirm-power">X</button>
+      </div>
+      <p id="modal-power-body"></p>
+      <p class="field-hint">Dry-run mode: this queues a simulated command to the client audit log without shutting down or rebooting the host OS.</p>
+      <div id="power-modal-error" class="form-feedback form-feedback--error hidden" role="alert"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" type="button" data-close-modal="modal-confirm-power">Cancel</button>
+        <button id="confirm-power-btn" class="btn btn-pine" type="button">Confirm Dry-Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Per-Server Settings Modal -->
+  <div id="modal-server-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-srv-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-srv-title">Server Settings</h2>
+        <button class="btn btn-subtle btn-icon modal-close" type="button" aria-label="Close server settings" data-close-modal="modal-server-settings">X</button>
+      </div>
+      <form id="server-settings-form">
+        <div class="field">
+          <label for="edit-server-name">Server name</label>
+          <input id="edit-server-name" type="text" maxlength="64" required>
+        </div>
+        <div class="field">
+          <label for="edit-server-quota">Monthly traffic quota (GB, blank = global default)</label>
+          <input id="edit-server-quota" type="number" min="1" max="1000000" step="1">
+        </div>
+        <div id="edit-server-feedback" class="form-feedback hidden" role="status"></div>
+        <div id="rotated-token-wrap" class="hidden">
+          <div class="field-hint">New one-time agent token:</div>
+          <div id="rotated-token-box" class="token-box"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="rotate-token-btn" class="btn btn-outline" type="button">Rotate Token</button>
+          <button id="delete-server-btn" class="btn btn-danger" type="button">Delete Server</button>
+          <button class="btn btn-pine" type="submit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

@@ -9,7 +9,7 @@ This document defines every development part for `home-panel`, tracks task compl
 | **Part 0** | Workspace Reset & System Specifications | Complete (Auto-Verified) | Required docs + zero em-dash/link check + WCAG AA contrast | Auto-Verified (2026-12-17) |
 | **Part 1** | Dashboard Core, SQLite DB, Auth & Agent API | Complete (Auto-Verified) | `7/7` `node --test` + live server smoke check | Auto-Verified (2026-12-17) |
 | **Part 2** | Cross-Platform Client App (`Linux`/`macOS`/`Windows`) | Complete (Auto-Verified) | `6/6` `node --test` + live E2E `--once` & dry-run ack | Auto-Verified (2026-12-17) |
-| **Part 3** | Dashboard UI Shell, Reference Overview & Dry-Run Controls | Pending | Live server + automated click-through & contrast audit | Pending |
+| **Part 3** | Dashboard UI Shell, Reference Overview & Dry-Run Controls | Complete (Auto-Verified) | `10/10` `node --test` + live UI/CSP/token audit | Auto-Verified (2026-12-17) |
 | **Part 4** | HTOP Processes, Storage & Sensors, Alerts & Settings UI | Pending | Live server + full R-35 responsive/zoom/a11y gate | Pending |
 | **Part 5** | PM2 Config, Client Service/SEA Packaging & E2E Sign-off | Pending | Full `dashboard/` + `client/` + PM2 live verification | Pending |
 
@@ -100,7 +100,7 @@ This document defines every development part for `home-panel`, tracks task compl
 
 ## Part 3: Dashboard UI Shell, Screenshot-Matched Overview & Dry-Run Controls (`dashboard/public/`)
 
-**Status:** `Pending`
+**Status:** `Complete (Auto-Verified)`
 **Objective:** Build the login view and the reference-matched dashboard UI shell, server list, `Overview` telemetry cards/charts, `+ ADD SERVER` onboarding modal, and dry-run `STOP`/`RESTART` confirmation flow.
 
 ### Planned Deliverables
@@ -109,12 +109,12 @@ This document defines every development part for `home-panel`, tracks task compl
 - `dashboard/public/js/api.js`, `dashboard/public/js/charts.js`, `dashboard/public/js/render.js`, `dashboard/public/js/app.js`
 
 ### Task Checklist
-- [ ] Build `login.html` and `login.js` matching the obsidian + pine + acid-lime visual system.
-- [ ] Build `tokens.css` and `styles.css` implementing the three-state responsive layout (Desktop `>= 1120px`, Tablet `768px-1119px`, Phone `< 768px`).
-- [ ] Implement `charts.js` pure inline SVG generators (stepped CPU/RAM area charts, mirrored Bandwidth download/upload chart, circular Traffic ring gauge) + unit tests.
-- [ ] Implement Server List (`Active servers <N>`, `Shutdown servers <N>`, `+ ADD SERVER` modal with one-time token display).
-- [ ] Implement `Overview` tab (`Info` card with dry-run `STOP` / `RESTART` / `⋮` overflow, `CPU usage`, `RAM usage`, `Bandwidth`, `Traffic usage`, `Docker containers` with `All | Active | Shutdown` filter).
-- [ ] Wire live SSE updates (`api.js` + `app.js`) with explicit loading, empty, error, and offline states.
+- [x] Build `login.html` and `login.js` matching the obsidian + pine + acid-lime visual system.
+- [x] Build `tokens.css` and `styles.css` implementing the three-state responsive layout (Desktop `>= 1120px`, Tablet `768px-1119px`, Phone `< 768px`).
+- [x] Implement `charts.js` pure inline SVG generators (stepped CPU/RAM area charts, mirrored Bandwidth download/upload chart, circular Traffic ring gauge) + unit tests.
+- [x] Implement Server List (`Active servers <N>`, `Shutdown servers <N>`, `+ ADD SERVER` modal with one-time token display).
+- [x] Implement `Overview` tab (`Info` card with dry-run `STOP` / `RESTART` / `⋮` overflow, `CPU usage`, `RAM usage`, `Bandwidth`, `Traffic usage`, `Docker containers` with `All | Active | Shutdown` filter).
+- [x] Wire live SSE updates (`api.js` + `app.js`) with explicit loading, empty, error, and offline states.
 
 ### Automated System Verification Gate (Part 3)
 1. Run `cd dashboard && npm test` including chart SVG unit tests and static CSP asset checks.
@@ -173,6 +173,7 @@ This document defines every development part for `home-panel`, tracks task compl
 - **2026-12-17 (Part 1):** Implemented `dashboard/` core backend (`package.json`, `.env.example`, `ecosystem.config.cjs`, `src/config.js`, `src/index.js`, `src/db/database.js`, `src/db/repository.js`, `src/server/auth.js`, `src/server/sse.js`, `src/server/static.js`, `src/server/evaluator.js`, `src/server/httpServer.js`, `src/routes/authRoutes.js`, `src/routes/agentRoutes.js`, `src/routes/apiRoutes.js`) and test suites (`test/database.test.js`, `test/auth.test.js`, `test/api.test.js`). Ran `cd dashboard && npm test` (`7/7` passing) plus live server smoke check (`GET /api/health`, login, server create, agent register, telemetry ingest, `GET /api/servers` showing `active`).
 - **2026-12-17 (Rules & Part 0/1 Automated Re-Verification):** Updated `AGENTS.md`, `PLAN-SYSTEM.md`, `DESIGN.md`, and `README.md` to replace manual owner verification pauses with automated system verification gates and added the explicit no-auto-commit rule. Re-ran automated Part 0 verification (required docs, `.git` check, zero em-dash check across docs + code, relative link check, `DESIGN.md` `:root` + WCAG AA contrast checks) and Part 1 tests (`7/7` pass).
 - **2026-12-17 (Part 2):** Implemented cross-platform Node.js Client App (`client/package.json`, `.env.example`, `src/config.js`, `src/stateStore.js`, `src/commands.js`, `src/transport.js`, `src/index.js`, and `src/collectors/{common,linux,darwin,win32,docker,index}.js`) plus fixture tests (`test/{collectors,stateStore,commands}.test.js`). Verified `cd client && npm test` (`6/6` pass) and live E2E `--once` sync against `dashboard/` (`active`, `Ubuntu 26.04.1 LTS`, `4` cores, `2` disks, `77` `/proc` processes, dry-run `restart` acknowledged and written to `command-audit.log`).
+- **2026-12-17 (Part 3):** Implemented screenshot-matched Dashboard UI (`public/login.html`, `public/index.html`, `public/css/{tokens,styles}.css`, `public/js/{login,api,charts,render,app}.js`) and SVG chart tests (`test/charts.test.js`). Verified `cd dashboard && npm test` (`10/10` pass) plus live HTTP/CSP/token/anti-slop audit confirming all assets return `200`, strict CSP (`script-src 'self'`, `style-src 'self'`), zero inline scripts/styles, and zero em dashes.
 
 ---
 
