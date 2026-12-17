@@ -5,6 +5,7 @@ import {
   renderSteppedChart,
   renderTrafficGauge
 } from './charts.js';
+import { filterAndSortProcesses } from './processes.js';
 
 export function escapeHtml(value) {
   return escapeSvgText(value).replace(/'/g, '&#39;');
@@ -260,4 +261,285 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
     </div>
 
     ${renderDockerSection(latest?.docker, dockerFilter)}`;
+}
+
+export function renderProcessesView(detail, snapshot, { query = '', sortKey = 'cpuPct', sortDir = 'desc', paused = false } = {}) {
+  const { server, latest } = detail;
+  const totalCount = snapshot?.totalCount ?? 0;
+  const runningCount = snapshot?.runningCount ?? 0;
+  const rows = filterAndSortProcesses(snapshot?.processes || [], { query, sortKey, sortDir });
+
+  const cpuVal = typeof latest?.cpuPct === 'number' ? `${latest.cpuPct.toFixed(1)}%` : 'Unavailable';
+  const ramVal =
+    typeof latest?.ramUsedBytes === 'number' && typeof latest?.ramTotalBytes === 'number'
+      ? `${formatBytesCompact(latest.ramUsedBytes)} / ${formatBytesCompact(latest.ramTotalBytes)}`
+      : 'Unavailable';
+  const loadVal =
+    typeof latest?.load1m === 'number'
+      ? `${latest.load1m.toFixed(2)} ${latest.load5m?.toFixed(2) ?? '-'} ${latest.load15m?.toFixed(2) ?? '-'}`
+      : 'N/A (OS does not expose POSIX loadavg)';
+
+  const sortHeader = (key, label) => {
+    const active = sortKey === key;
+    const ariaSort = active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+    const indicator = active ? (sortDir === 'asc' ? ' ^' : ' v') : '';
+    return `<th aria-sort="${ariaSort}">
+      <button type="button" class="sort-btn" data-sort-proc="${key}">${escapeHtml(label)}${indicator}</button>
+    </th>`;
+  };
+
+  const tableRows =
+    rows.length === 0
+      ? `<tr><td colspan="7" class="panel-meta">${
+          snapshot?.processes?.length
+            ? 'No processes match your filter.'
+            : `No process snapshot reported yet for ${escapeHtml(server.name)}.`
+        }</td></tr>`
+      : rows
+          .map(
+            (p) => `<tr>
+              <td class="mono-num">${escapeHtml(p.pid)}</td>
+              <td>${escapeHtml(p.user)}</td>
+              <td class="mono-num">${escapeHtml(p.state)}</td>
+              <td class="mono-num">${Number(p.cpuPct || 0).toFixed(1)}%</td>
+              <td class="mono-num">${Number(p.memPct || 0).toFixed(1)}%</td>
+              <td class="mono-num">${escapeHtml(formatBytesCompact(Number(p.rssBytes) || 0))}</td>
+              <td class="cmd-cell mono-num" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td>
+            </tr>`
+          )
+          .join('');
+
+  return `<section class="section-view" aria-label="Process monitor">
+    <div class="htop-summary">
+      <div>
+        <div class="htop-stat-label">Tasks</div>
+        <div class="htop-stat-value mono-num">${totalCount} total, ${runningCount} running</div>
+      </div>
+      <div>
+        <div class="htop-stat-label">CPU</div>
+        <div class="htop-stat-value mono-num">${escapeHtml(cpuVal)}</div>
+      </div>
+      <div>
+        <div class="htop-stat-label">Memory</div>
+        <div class="htop-stat-value mono-num">${escapeHtml(ramVal)}</div>
+      </div>
+      <div>
+        <div class="htop-stat-label">Load average (1m 5m 15m)</div>
+        <div class="htop-stat-value mono-num">${escapeHtml(loadVal)}</div>
+      </div>
+    </div>
+
+    <div class="toolbar-row">
+      <div class="toolbar-filter">
+        <label for="proc-filter">Filter processes (PID, user, or command)</label>
+        <input id="proc-filter" type="search" value="${escapeHtml(query)}" placeholder="Type to filter...">
+      </div>
+      <div class="info-actions">
+        <button id="proc-pause-btn" type="button" class="btn ${paused ? 'btn-lime' : 'btn-outline'}" aria-pressed="${paused ? 'true' : 'false'}">
+          ${paused ? 'Resume' : 'Pause'}
+        </button>
+        <button id="proc-refresh-btn" type="button" class="btn btn-subtle">Refresh</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            ${sortHeader('pid', 'PID')}
+            ${sortHeader('user', 'USER')}
+            ${sortHeader('state', 'STATE')}
+            ${sortHeader('cpuPct', 'CPU%')}
+            ${sortHeader('memPct', 'MEM%')}
+            ${sortHeader('rssBytes', 'RSS')}
+            ${sortHeader('command', 'COMMAND')}
+          </tr>
+        </thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+export function renderStorageView(detail) {
+  const { latest, settings = {} } = detail;
+  const disks = Array.isArray(latest?.disks) ? latest.disks : [];
+  const sensors = Array.isArray(latest?.sensors) ? latest.sensors : [];
+  const warnDisk = settings.disk_warn_pct ?? 90;
+
+  const diskRows =
+    disks.length === 0
+      ? '<p class="panel-meta">No mounted filesystems reported yet.</p>'
+      : `<div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mount</th>
+                <th>FS</th>
+                <th>Used / Total</th>
+                <th>Usage</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${disks
+                .map((d) => {
+                  const pct = Math.max(0, Math.min(100, Number(d.usedPct) || 0));
+                  const fill = pct >= 96 ? '#B91C1C' : pct >= warnDisk ? '#9A5B00' : '#0E5245';
+                  return `<tr>
+                    <td class="mono-num">${escapeHtml(d.mount)}</td>
+                    <td class="mono-num">${escapeHtml(d.fs || 'unknown')}</td>
+                    <td class="mono-num">${escapeHtml(formatBytesCompact(d.usedBytes))} / ${escapeHtml(formatBytesCompact(d.totalBytes))}</td>
+                    <td>
+                      <div class="mini-bar-label mono-num">${pct.toFixed(1)}%</div>
+                      <svg class="mini-bar-svg" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+                        <rect width="100" height="4" fill="#E6E8E7"/>
+                        <rect width="${pct}" height="4" fill="${fill}"/>
+                      </svg>
+                    </td>
+                  </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+  const sensorHtml =
+    sensors.length > 0
+      ? `<div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Sensor</th><th>Temperature</th></tr></thead>
+            <tbody>
+              ${sensors
+                .map(
+                  (s) => `<tr>
+                    <td>${escapeHtml(s.label)}</td>
+                    <td class="mono-num">${Number(s.tempC).toFixed(1)} C</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>`
+      : `<p class="panel-meta">Thermal sensors unavailable: ${escapeHtml(
+          latest?.tempReason || 'no thermal sensors exposed by host OS'
+        )}.</p>`;
+
+  return `<section class="section-view two-col-section" aria-label="Storage and sensors">
+    <div class="card-box">
+      <div class="panel-header">
+        <h2 class="panel-title">Mounted Storage</h2>
+        <span class="panel-meta">${disks.length} volume${disks.length === 1 ? '' : 's'}</span>
+      </div>
+      ${diskRows}
+    </div>
+
+    <div class="card-box">
+      <div class="panel-header">
+        <h2 class="panel-title">Thermal Sensors</h2>
+        <span class="panel-meta">${
+          typeof latest?.tempC === 'number' ? `${latest.tempC.toFixed(1)} C package` : 'Unavailable'
+        }</span>
+      </div>
+      ${sensorHtml}
+    </div>
+  </section>`;
+}
+
+export function renderAlertsView(alerts, filterStatus = 'open') {
+  const list = Array.isArray(alerts) ? alerts : [];
+  const pill = (key, label) =>
+    `<button type="button" class="filter-pill-btn" data-alert-filter="${key}" aria-pressed="${
+      filterStatus === key ? 'true' : 'false'
+    }">${label}</button>`;
+
+  const rowsHtml =
+    list.length === 0
+      ? `<p class="panel-meta">${
+          filterStatus === 'open' ? 'No open alerts across your servers.' : 'No alerts recorded yet.'
+        }</p>`
+      : `<ul class="alerts-list">
+          ${list
+            .map(
+              (a) => `<li class="alert-row">
+                <div>
+                  <div>
+                    <span class="severity-tag severity-tag--${a.severity === 'critical' ? 'critical' : 'warning'}">${escapeHtml(a.severity)}</span>
+                    <strong>${escapeHtml(a.serverName || a.serverId)}</strong>
+                    <span class="panel-meta mono-num">${escapeHtml(formatTimestamp(a.createdAt))}</span>
+                  </div>
+                  <div class="alert-message">${escapeHtml(a.message)}</div>
+                </div>
+                <div>
+                  ${
+                    a.acknowledgedAt
+                      ? `<span class="panel-meta">Acknowledged</span>`
+                      : `<button type="button" class="btn btn-outline" data-ack-alert="${escapeHtml(a.id)}">Acknowledge</button>`
+                  }
+                </div>
+              </li>`
+            )
+            .join('')}
+        </ul>`;
+
+  return `<section class="section-view" aria-label="Alerts">
+    <div class="panel-header">
+      <h2 class="panel-title">Alerts</h2>
+      <div class="filter-pills" role="group" aria-label="Filter alerts">
+        ${pill('open', 'Open')}
+        ${pill('all', 'All')}
+      </div>
+    </div>
+    ${rowsHtml}
+  </section>`;
+}
+
+export function renderSettingsView(settings = {}, feedback = null) {
+  const feedbackHtml = feedback
+    ? `<div class="form-feedback form-feedback--${feedback.kind === 'error' ? 'error' : 'ok'}" role="${
+        feedback.kind === 'error' ? 'alert' : 'status'
+      }">${escapeHtml(feedback.text)}</div>`
+    : '';
+
+  return `<section class="section-view" aria-label="Global settings">
+    <div class="panel-header">
+      <h2 class="panel-title">Global Monitoring Settings</h2>
+      <span class="panel-meta">Saved in SQLite</span>
+    </div>
+    <form id="global-settings-form">
+      <div class="settings-grid">
+        <div class="field">
+          <label for="set-offline-timeout">Offline timeout (seconds)</label>
+          <input id="set-offline-timeout" name="offline_timeout_sec" type="number" min="5" max="3600" required value="${escapeHtml(settings.offline_timeout_sec ?? 15)}">
+        </div>
+        <div class="field">
+          <label for="set-retention-hours">Telemetry retention (hours)</label>
+          <input id="set-retention-hours" name="retention_hours" type="number" min="1" max="720" required value="${escapeHtml(settings.retention_hours ?? 24)}">
+        </div>
+        <div class="field">
+          <label for="set-cpu-warn">CPU alert threshold (%)</label>
+          <input id="set-cpu-warn" name="cpu_warn_pct" type="number" min="1" max="100" required value="${escapeHtml(settings.cpu_warn_pct ?? 85)}">
+        </div>
+        <div class="field">
+          <label for="set-ram-warn">RAM alert threshold (%)</label>
+          <input id="set-ram-warn" name="ram_warn_pct" type="number" min="1" max="100" required value="${escapeHtml(settings.ram_warn_pct ?? 90)}">
+        </div>
+        <div class="field">
+          <label for="set-disk-warn">Disk alert threshold (%)</label>
+          <input id="set-disk-warn" name="disk_warn_pct" type="number" min="1" max="100" required value="${escapeHtml(settings.disk_warn_pct ?? 90)}">
+        </div>
+        <div class="field">
+          <label for="set-temp-warn">Temperature threshold (C)</label>
+          <input id="set-temp-warn" name="temp_warn_c" type="number" min="20" max="150" required value="${escapeHtml(settings.temp_warn_c ?? 80)}">
+        </div>
+        <div class="field">
+          <label for="set-default-quota">Default monthly traffic quota (GB)</label>
+          <input id="set-default-quota" name="default_traffic_quota_gb" type="number" min="1" max="1000000" required value="${escapeHtml(settings.default_traffic_quota_gb ?? 1000)}">
+        </div>
+      </div>
+      ${feedbackHtml}
+      <div class="info-actions settings-actions">
+        <button type="submit" class="btn btn-pine">Save Settings</button>
+      </div>
+    </form>
+  </section>`;
 }

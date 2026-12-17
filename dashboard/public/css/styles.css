@@ -1173,6 +1173,14 @@ select:disabled {
   max-width: 780px;
 }
 
+.alert-message {
+  margin-top: 6px;
+}
+
+.settings-actions {
+  margin-top: 14px;
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;

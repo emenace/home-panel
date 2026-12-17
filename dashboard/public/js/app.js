@@ -1,5 +1,13 @@
 import { api, connectSse } from './api.js';
-import { renderEmptyServersState, renderOverview, renderServerList } from './render.js';
+import {
+  renderAlertsView,
+  renderEmptyServersState,
+  renderOverview,
+  renderProcessesView,
+  renderServerList,
+  renderSettingsView,
+  renderStorageView
+} from './render.js';
 
 const state = {
   username: 'Operator',
@@ -9,6 +17,15 @@ const state = {
   servers: [],
   selectedServerId: null,
   selectedDetail: null,
+  processSnapshot: null,
+  processQuery: '',
+  processSortKey: 'cpuPct',
+  processSortDir: 'desc',
+  processesPaused: false,
+  alerts: [],
+  alertFilter: 'open',
+  settings: null,
+  settingsFeedback: null,
   openAlertCount: 0,
   lastModalTrigger: null,
   pendingPowerAction: null
@@ -141,15 +158,18 @@ function renderWorkspace() {
   updateRailNav();
   updateTabsUi();
 
+  const activeEl = document.activeElement;
+  const preserveFilterFocus = activeEl && activeEl.id === 'proc-filter';
+  const selStart = preserveFilterFocus ? activeEl.selectionStart : null;
+  const selEnd = preserveFilterFocus ? activeEl.selectionEnd : null;
+
   if (state.view === 'alerts') {
-    els.content.innerHTML =
-      '<section class="section-view"><h2>Alerts</h2><p class="panel-meta">Alerts list loads in Part 4.</p></section>';
+    els.content.innerHTML = renderAlertsView(state.alerts, state.alertFilter);
     return;
   }
 
   if (state.view === 'settings') {
-    els.content.innerHTML =
-      '<section class="section-view"><h2>Settings</h2><p class="panel-meta">Global settings form loads in Part 4.</p></section>';
+    els.content.innerHTML = renderSettingsView(state.settings || {}, state.settingsFeedback);
     return;
   }
 
@@ -170,16 +190,72 @@ function renderWorkspace() {
     return;
   }
 
-  els.content.innerHTML = `<section class="section-view"><h2>${state.tab === 'processes' ? 'Processes' : 'Storage & Sensors'}</h2><p class="panel-meta">Interactive ${state.tab} view loads in Part 4.</p></section>`;
+  if (state.tab === 'processes') {
+    els.content.innerHTML = renderProcessesView(state.selectedDetail, state.processSnapshot, {
+      query: state.processQuery,
+      sortKey: state.processSortKey,
+      sortDir: state.processSortDir,
+      paused: state.processesPaused
+    });
+    if (preserveFilterFocus) {
+      const input = document.getElementById('proc-filter');
+      if (input) {
+        input.focus();
+        if (selStart !== null && selEnd !== null) {
+          input.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
+    return;
+  }
+
+  els.content.innerHTML = renderStorageView(state.selectedDetail);
+}
+
+async function loadProcesses(serverId) {
+  if (!serverId) return;
+  try {
+    state.processSnapshot = await api.getProcesses(serverId);
+    if (state.view === 'servers' && state.tab === 'processes') {
+      renderWorkspace();
+    }
+  } catch (err) {
+    showNotice(`Failed to load processes: ${err.message}`, 'error');
+  }
+}
+
+async function loadAlerts() {
+  try {
+    const res = await api.getAlerts(state.alertFilter);
+    state.alerts = res.alerts || [];
+    state.openAlertCount = res.openCount ?? state.openAlertCount;
+    renderWorkspace();
+  } catch (err) {
+    showNotice(`Failed to load alerts: ${err.message}`, 'error');
+  }
+}
+
+async function loadSettings() {
+  try {
+    const res = await api.getSettings();
+    state.settings = res.settings || {};
+    renderWorkspace();
+  } catch (err) {
+    showNotice(`Failed to load settings: ${err.message}`, 'error');
+  }
 }
 
 async function selectServer(serverId) {
   state.selectedServerId = serverId;
   state.view = 'servers';
+  state.processSnapshot = null;
   renderServerSidebar();
   renderWorkspace();
   try {
     state.selectedDetail = await api.getServerDetail(serverId);
+    if (state.tab === 'processes') {
+      await loadProcesses(serverId);
+    }
     renderWorkspace();
   } catch (err) {
     showNotice(`Failed to load server telemetry: ${err.message}`, 'error');
@@ -263,8 +339,11 @@ function bindEvents() {
   for (const btn of [els.navServers, els.navAlerts, els.navSettings]) {
     btn.addEventListener('click', () => {
       state.view = btn.dataset.view;
+      state.settingsFeedback = null;
       closeDrawers();
       renderWorkspace();
+      if (state.view === 'alerts') loadAlerts();
+      if (state.view === 'settings') loadSettings();
     });
   }
 
@@ -281,6 +360,9 @@ function bindEvents() {
     tabBtn.addEventListener('click', () => {
       state.tab = tabBtn.dataset.tab;
       renderWorkspace();
+      if (state.tab === 'processes' && state.selectedServerId) {
+        loadProcesses(state.selectedServerId);
+      }
     });
   }
 
@@ -291,7 +373,33 @@ function bindEvents() {
     selectServer(btn.dataset.selectServer);
   });
 
-  els.content.addEventListener('click', (e) => {
+  els.content.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'proc-filter') {
+      state.processQuery = e.target.value;
+      renderWorkspace();
+    }
+  });
+
+  els.content.addEventListener('submit', async (e) => {
+    if (e.target && e.target.id === 'global-settings-form') {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const payload = {};
+      for (const [k, v] of formData.entries()) {
+        payload[k] = Number(v);
+      }
+      try {
+        const res = await api.updateSettings(payload);
+        state.settings = res.settings;
+        state.settingsFeedback = { kind: 'ok', text: 'Settings saved.' };
+      } catch (err) {
+        state.settingsFeedback = { kind: 'error', text: err.message };
+      }
+      renderWorkspace();
+    }
+  });
+
+  els.content.addEventListener('click', async (e) => {
     const addBtn = e.target.closest('[data-action="open-add-server"]');
     if (addBtn) {
       openAddServerModal(addBtn);
@@ -314,6 +422,50 @@ function bindEvents() {
     if (filterBtn) {
       state.dockerFilter = filterBtn.dataset.dockerFilter;
       renderWorkspace();
+      return;
+    }
+
+    const sortBtn = e.target.closest('[data-sort-proc]');
+    if (sortBtn) {
+      const key = sortBtn.dataset.sortProc;
+      if (state.processSortKey === key) {
+        state.processSortDir = state.processSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        state.processSortKey = key;
+        state.processSortDir = key === 'user' || key === 'command' || key === 'pid' ? 'asc' : 'desc';
+      }
+      renderWorkspace();
+      return;
+    }
+
+    if (e.target.closest('#proc-pause-btn')) {
+      state.processesPaused = !state.processesPaused;
+      renderWorkspace();
+      return;
+    }
+
+    if (e.target.closest('#proc-refresh-btn') && state.selectedServerId) {
+      await loadProcesses(state.selectedServerId);
+      return;
+    }
+
+    const alertFilterBtn = e.target.closest('[data-alert-filter]');
+    if (alertFilterBtn) {
+      state.alertFilter = alertFilterBtn.dataset.alertFilter;
+      await loadAlerts();
+      return;
+    }
+
+    const ackBtn = e.target.closest('[data-ack-alert]');
+    if (ackBtn) {
+      try {
+        const res = await api.ackAlert(ackBtn.dataset.ackAlert);
+        state.openAlertCount = res.openCount ?? 0;
+        await loadAlerts();
+        updateRailNav();
+      } catch (err) {
+        showNotice(`Failed to acknowledge alert: ${err.message}`, 'error');
+      }
     }
   });
 
@@ -485,8 +637,10 @@ async function init() {
           if (payload.processSummary) {
             state.selectedDetail.processSummary = payload.processSummary;
           }
-          if (state.view === 'servers' && state.tab === 'overview') {
+          if (state.view === 'servers' && (state.tab === 'overview' || state.tab === 'storage')) {
             renderWorkspace();
+          } else if (state.view === 'servers' && state.tab === 'processes' && !state.processesPaused && payload.processSummary) {
+            await loadProcesses(payload.serverId);
           }
         }
         renderServerSidebar();
@@ -523,6 +677,9 @@ async function init() {
           state.openAlertCount += 1;
         }
         updateRailNav();
+        if (state.view === 'alerts') {
+          await loadAlerts();
+        }
       }
     }
   });
