@@ -183,7 +183,15 @@
       <div id="add-server-token-view" class="hidden">
         <p>Copy this one-time agent token now. It is stored hashed and cannot be shown again.</p>
         <div id="new-server-token-box" class="token-box"></div>
-        <div class="field-hint">Run on the target Linux, macOS, or Windows node inside <code>client/</code>:</div>
+        <div class="setup-os-row">
+          <span class="field-hint">Target OS:</span>
+          <div class="filter-pills" role="group" aria-label="Target operating system">
+            <button type="button" class="filter-pill-btn" data-setup-os="linux" aria-pressed="true">Linux</button>
+            <button type="button" class="filter-pill-btn" data-setup-os="macos" aria-pressed="false">macOS</button>
+            <button type="button" class="filter-pill-btn" data-setup-os="windows" aria-pressed="false">Windows (PowerShell)</button>
+          </div>
+        </div>
+        <div class="field-hint">One-line command (downloads client only from GitHub, configures .env, and starts in background):</div>
         <div id="new-server-cmd-box" class="token-box"></div>
         <div class="modal-actions">
           <button id="copy-token-btn" class="btn btn-subtle" type="button">Copy Token</button>
@@ -231,6 +239,7 @@
         <div id="rotated-token-wrap" class="hidden">
           <div class="field-hint">New one-time agent token:</div>
           <div id="rotated-token-box" class="token-box"></div>
+          <button id="copy-rotated-token-btn" class="btn btn-subtle" type="button">Copy Token</button>
         </div>
         <div class="modal-actions">
           <button id="rotate-token-btn" class="btn btn-outline" type="button">Rotate Token</button>
@@ -240,6 +249,8 @@
       </form>
     </div>
   </div>
+
+  <div id="copy-toast" class="copy-toast hidden" role="status" aria-live="polite"></div>
 </body>
 </html>
 

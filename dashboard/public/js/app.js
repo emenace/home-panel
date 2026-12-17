@@ -1,4 +1,5 @@
 import { api, connectSse } from './api.js';
+import { buildClientInstallCommand } from './setupCommands.js';
 import {
   renderAlertsView,
   renderEmptyServersState,
@@ -14,6 +15,9 @@ const state = {
   view: 'servers',
   tab: 'overview',
   dockerFilter: 'all',
+  setupOs: 'linux',
+  lastCreatedServer: null,
+  copyToastTimer: null,
   servers: [],
   selectedServerId: null,
   selectedDetail: null,
@@ -74,6 +78,59 @@ function showNotice(message, kind = 'ok') {
 function clearNotice() {
   els.notice.classList.add('hidden');
   els.notice.textContent = '';
+}
+
+function showCopyToast(message) {
+  const toast = document.getElementById('copy-toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.remove('hidden');
+  if (state.copyToastTimer) {
+    clearTimeout(state.copyToastTimer);
+  }
+  state.copyToastTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+    state.copyToastTimer = null;
+  }, 2500);
+}
+
+async function copyToClipboard(text, successMessage) {
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) {
+    // Fallback enables one-click copy on non-HTTPS local LAN URLs.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.className = 'sr-only';
+    document.body.appendChild(area);
+    area.select();
+    copied = document.execCommand('copy');
+    area.remove();
+  }
+  showCopyToast(copied ? successMessage : 'Copy failed; select the text manually.');
+}
+
+function renderSetupCommand() {
+  if (!state.lastCreatedServer) return;
+  const cmdBox = document.getElementById('new-server-cmd-box');
+  cmdBox.textContent = buildClientInstallCommand({
+    os: state.setupOs,
+    dashboardUrl: window.location.origin,
+    serverId: state.lastCreatedServer.id,
+    agentToken: state.lastCreatedServer.agentToken,
+    repo: state.lastCreatedServer.clientRepo
+  });
+  for (const btn of document.querySelectorAll('[data-setup-os]')) {
+    btn.setAttribute('aria-pressed', btn.dataset.setupOs === state.setupOs ? 'true' : 'false');
+  }
 }
 
 function closeDrawers() {
@@ -496,11 +553,15 @@ function bindEvents() {
 
     try {
       const res = await api.createServer(payload);
+      state.lastCreatedServer = {
+        id: res.server.id,
+        agentToken: res.agentToken,
+        clientRepo: res.clientRepo
+      };
       document.getElementById('add-server-form').classList.add('hidden');
       document.getElementById('add-server-token-view').classList.remove('hidden');
       document.getElementById('new-server-token-box').textContent = res.agentToken;
-      document.getElementById('new-server-cmd-box').textContent =
-        `node src/index.js --dashboard-url ${window.location.origin} --server-id ${res.server.id} --token ${res.agentToken}`;
+      renderSetupCommand();
       await refreshServerList(res.server.id);
     } catch (err) {
       errEl.textContent = err.message;
@@ -508,14 +569,26 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('copy-token-btn').addEventListener('click', async () => {
+  for (const btn of document.querySelectorAll('[data-setup-os]')) {
+    btn.addEventListener('click', () => {
+      state.setupOs = btn.dataset.setupOs;
+      renderSetupCommand();
+    });
+  }
+
+  document.getElementById('copy-token-btn').addEventListener('click', () => {
     const text = document.getElementById('new-server-token-box').textContent;
-    await navigator.clipboard?.writeText(text).catch(() => {});
+    copyToClipboard(text, 'Token copied to clipboard');
   });
 
-  document.getElementById('copy-cmd-btn').addEventListener('click', async () => {
+  document.getElementById('copy-cmd-btn').addEventListener('click', () => {
     const text = document.getElementById('new-server-cmd-box').textContent;
-    await navigator.clipboard?.writeText(text).catch(() => {});
+    copyToClipboard(text, 'Command copied to clipboard');
+  });
+
+  document.getElementById('copy-rotated-token-btn').addEventListener('click', () => {
+    const text = document.getElementById('rotated-token-box').textContent;
+    copyToClipboard(text, 'Token copied to clipboard');
   });
 
   document.getElementById('confirm-power-btn').addEventListener('click', async () => {

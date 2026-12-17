@@ -1181,6 +1181,30 @@ select:disabled {
   margin-top: 14px;
 }
 
+.setup-os-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+
+.copy-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 150;
+  background: var(--pine-deep);
+  color: #FFFFFF;
+  border-left: 3px solid var(--accent-lime);
+  border-radius: var(--radius-xs);
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(11, 12, 11, 0.22);
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;
@@ -1440,6 +1464,12 @@ select:disabled {
   .traffic-panel,
   .docker-panel {
     padding: 16px;
+  }
+
+  .copy-toast {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
   }
 }
 

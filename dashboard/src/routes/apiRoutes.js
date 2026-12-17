@@ -24,12 +24,18 @@ export async function handleApiRoutes({
   url,
   req,
   res,
+  config = {},
   repo,
   sse,
   session,
   readJson,
   sendJson
 }) {
+  const clientRepo = {
+    owner: config.clientRepoOwner || 'emenace',
+    name: config.clientRepoName || 'home-panel',
+    branch: config.clientRepoBranch || 'development'
+  };
   if (!session) {
     sendJson(res, 401, { ok: false, error: 'Unauthorized' });
     return true;
@@ -92,7 +98,7 @@ export async function handleApiRoutes({
     });
 
     sse.broadcast('server-status', { serverId: server.id, status: server.status });
-    sendJson(res, 201, { server, agentToken });
+    sendJson(res, 201, { server, agentToken, clientRepo });
     return true;
   }
 
@@ -167,7 +173,11 @@ export async function handleApiRoutes({
         return true;
       }
 
-      sendJson(res, 200, agentToken ? { server: updated, agentToken } : { server: updated });
+      sendJson(
+        res,
+        200,
+        agentToken ? { server: updated, agentToken, clientRepo } : { server: updated }
+      );
       return true;
     }
 
