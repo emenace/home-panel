@@ -6,7 +6,8 @@ const DEFAULT_CLIENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.u
 
 function parseEnvText(raw) {
   const parsed = {};
-  for (const line of raw.split(/\r?\n/)) {
+  const clean = String(raw || '').replace(/^\uFEFF/, '');
+  for (const line of clean.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const eqIndex = trimmed.indexOf('=');

@@ -70,7 +70,10 @@ export function loadConfig(env = process.env, baseDir = DEFAULT_DASHBOARD_DIR) {
     sessionSecret,
     ephemeralSecret,
     cookieSecure: parseBoolean(env.COOKIE_SECURE, false),
-    maxSseClients: parseIntBound(env.MAX_SSE_CLIENTS, 50, 1, 1000)
+    maxSseClients: parseIntBound(env.MAX_SSE_CLIENTS, 50, 1, 1000),
+    clientRepoOwner: (env.CLIENT_REPO_OWNER || 'emenace').trim() || 'emenace',
+    clientRepoName: (env.CLIENT_REPO_NAME || 'home-panel').trim() || 'home-panel',
+    clientRepoBranch: (env.CLIENT_REPO_BRANCH || 'development').trim() || 'development'
   };
 }
 

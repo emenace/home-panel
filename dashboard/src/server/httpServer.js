@@ -95,6 +95,7 @@ export function createDashboardServer({ config, repo, sse }) {
           url,
           req,
           res,
+          config,
           repo,
           sse,
           session,
