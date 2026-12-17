@@ -1,253 +1,223 @@
-# Technical Architecture: home-panel
+# System Architecture: home-panel
 
-**Project:** `home-panel`
-**Date:** 2026-12-17
+## 1. High-Level Topology
 
-## 1. Stack Decisions & Rationale
-
-- **Runtime:** Node.js `>= 20.0.0` LTS using ES Modules (`"type": "module"`). Relies on built-in modules (`node:http`, `node:crypto`, `node:fs/promises`, `node:os`, `node:path`, `node:test`).
-- **Zero runtime npm dependencies (v1):** Reading `/proc` and `/sys` directly plus `fs.promises.statfs` avoids spawning external processes (`df`, `sensors`, `top`) every 2 seconds, removes dependency bloat, and keeps memory overhead low.
-- **Transport (Server-Sent Events):** Live telemetry flows strictly from server to browser. SSE (`text/event-stream`) uses standard HTTP, reconnects automatically via native `EventSource`, and needs no WebSocket dependency.
-- **Frontend (Vanilla HTML, CSS, ES Modules, inline SVG):** Instant startup with no build step, zero third-party CDN requests, crisp vector charts at 200% zoom, and straightforward CSS custom property theming.
-
-## 2. Planned Project Structure
-
-```text
-home-panel/
-├── package.json
-├── .env.example
-├── src/
-│   ├── index.js
-│   ├── config.js
-│   ├── collectors/
-│   │   ├── index.js
-│   │   ├── cpu.js
-│   │   ├── memory.js
-│   │   ├── disks.js
-│   │   ├── network.js
-│   │   ├── temperature.js
-│   │   └── health.js
-│   ├── store/
-│   │   └── ringBuffer.js
-│   └── server/
-│       ├── auth.js
-│       ├── httpServer.js
-│       ├── sse.js
-│       └── static.js
-├── public/
-│   ├── index.html
-│   ├── login.html
-│   ├── css/
-│   │   ├── tokens.css
-│   │   └── styles.css
-│   └── js/
-│       ├── theme-init.js
-│       ├── login.js
-│       ├── api.js
-│       ├── charts.js
-│       ├── render.js
-│       └── app.js
-└── test/
-    ├── auth.test.js
-    ├── cpu.test.js
-    ├── memory.test.js
-    ├── disks.test.js
-    ├── network.test.js
-    ├── temperature.test.js
-    ├── health.test.js
-    ├── ringBuffer.test.js
-    └── server.test.js
-```
-
-### Module Responsibilities
-
-- `package.json`: Sets `"type": "module"`, `"engines": { "node": ">=20.0.0" }`, and scripts `start` (`node src/index.js`), `dev` (`node --watch src/index.js`), and `test` (`node --test`).
-- `src/config.js`: Reads and clamps environment settings: `HOST` (default `127.0.0.1`), `PORT` (default `3000`), `POLL_INTERVAL_MS` (default `2000`, clamped `1000` to `60000`), `HISTORY_SIZE` (default `300`, covering 10 minutes at 2s intervals), `MAX_SSE_CLIENTS` (default `50`), `AUTH_USERNAME`, `AUTH_PASSWORD`, `SESSION_SECRET` (random 32-byte fallback at startup if unset), `SESSION_TTL_MS` (fixed `3600000` for 1-hour session), `COOKIE_SECURE` (`false` by default, `true` under HTTPS), and threshold overrides.
-- `src/collectors/cpu.js`: Pure parser for `/proc/stat` computing delta utilization across consecutive samples (avoiding a false `0%` or `NaN` on the first sample), combined with `os.loadavg()` and `os.cpus().length`. Falls back to `os.cpus()` timing deltas on non-Linux hosts.
-- `src/collectors/memory.js`: Pure parser for `/proc/meminfo` computing `usedBytes = MemTotal - MemAvailable` and `SwapTotal - SwapFree`, with `os.totalmem()` and `os.freemem()` fallback on non-Linux hosts.
-- `src/collectors/disks.js`: Parses `/proc/mounts`, excludes virtual/pseudo filesystems (`tmpfs`, `devtmpfs`, `proc`, `sysfs`, `cgroup`, `cgroup2`, `overlay`, `squashfs`, `tracefs`, `debugfs`, `pstore`, `securityfs`, `fusectl`, `configfs`, `mqueue`, `hugetlbfs`, `ramfs`, `autofs`, `nsfs`, `rpc_pipefs`, `efivarfs`, `devpts`, `bpf`), deduplicates bind mounts by block device path (preferring the shortest mount path such as `/`), and calls `fs.promises.statfs(mountPoint)` for `totalBytes`, `usedBytes`, `availableBytes`, and `usedPercent`, plus aggregate totals across all unique real disks.
-- `src/collectors/network.js`: Pure parser for `/proc/net/dev` excluding loopback `lo`, calculating `rxBytesPerSec` and `txBytesPerSec` from byte deltas divided by elapsed seconds, clamping negative deltas on counter resets to `0`, and returning aggregate rates plus per-interface entries.
-- `src/collectors/temperature.js`: Reads `/sys/class/thermal/thermal_zone*/temp` (and `type`) plus `/sys/class/hwmon/hwmon*/temp*_input` (and `name` / `temp*_label`), converts millidegrees C to degrees C, filters invalid sentinel readings, deduplicates sensors, selects the primary CPU/package sensor (`x86_pkg_temp`, `coretemp`, `k10temp`, `cpu-thermal`, `soc_thermal`, or highest valid sensor), and returns `{ available: false, primaryC: null, peakC: null, sensors: [], reason }` when no hardware sensors exist.
-- `src/collectors/health.js`: Pure threshold evaluator returning per-metric status (`healthy`, `warning`, `critical`, or `unavailable`), overall host status, and active warning/critical reasons.
-- `src/collectors/index.js`: Executes all collectors concurrently via `Promise.all` and builds a timestamped `MetricSample`.
-- `src/store/ringBuffer.js`: Fixed-capacity circular buffer (`push`, `toArray`, `latest`, `size`).
-- `src/server/auth.js`: Verifies credentials using `crypto.timingSafeEqual` on SHA-256 digests, signs and verifies stateless HMAC-SHA256 session cookies (`hp_session`) with a 1-hour (`3600s`) expiry, enforces an in-memory login failure rate limit (`10` attempts per minute per IP returning `429`), and parses/builds `Set-Cookie` headers (`HttpOnly; SameSite=Lax; Path=/; Max-Age=3600`).
-- `src/server/sse.js`: Tracks active SSE connections, rejects requests over `MAX_SSE_CLIENTS` with HTTP `503`, emits `event: init` on connect and `event: sample` on each tick, writes `: keepalive\n\n` every 15s, and detaches listeners on `close` or `error`.
-- `src/server/static.js`: Resolves requested files inside `public/` with a strict path-prefix check (`resolvedPath.startsWith(publicDir + path.sep)`) to block path traversal, sets MIME types (`.html`, `.css`, `.js`, `.svg`, `.json`), and sets `X-Content-Type-Options: nosniff`.
-- `src/server/httpServer.js`: Routes public endpoints (`GET /login`, `POST /api/login`, `POST /api/logout`, `GET /api/health`, plus shared theme/login assets `/css/*`, `/js/theme-init.js`, `/js/login.js`) and authenticated routes (`GET /` redirecting `302` to `/login` when unauthenticated, `GET /api/snapshot` and `GET /api/stream` returning `401` when unauthenticated, plus dashboard JS modules); returns `405` for unsupported methods and `404` for unknown routes; sends strict security headers including `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'`.
-- `src/index.js`: Boots configuration, ring buffer, non-overlapping async polling loop, and HTTP server; handles `SIGINT` and `SIGTERM` by closing SSE clients, clearing timers, and closing the HTTP server.
-
-## 3. Data Flow
+`home-panel` separates telemetry collection from central storage and visualization using two independent applications under one repository. Client agents push metrics outbound to the Dashboard App over HTTP(S), so monitored machines behind NAT or home routers do not need open inbound ports.
 
 ```mermaid
 flowchart LR
-  Proc["Linux /proc and /sys"] --> Collectors["Parallel Collectors"]
-  Collectors --> Health["Health Evaluator"]
-  Health --> Buffer["Ring Buffer (300 samples)"]
-  Buffer --> Server["Node HTTP + SSE Server"]
-  Server -->|"GET /api/snapshot and /api/stream"| Client["Browser State Store"]
-  Client --> Cards["Metric Cards (Real-Time Values)"]
-  Client --> Charts["Responsive Inline SVG Charts"]
+  subgraph Agents["Client Apps (client/)"]
+    L["Linux Agent (systemd / PM2)"]
+    M["macOS Agent (launchd / PM2)"]
+    W["Windows Agent (Service / Task)"]
+  end
+
+  subgraph Dash["Dashboard App (dashboard/ on PM2)"]
+    API["HTTP API + Auth & Bearer Guard"]
+    DB["node:sqlite (WAL Monitoring DB)"]
+    EVAL["Alert & Offline Evaluator"]
+    SSE["SSE Live Stream Hub"]
+    UI["Static Web UI (HTML/CSS/Vanilla JS)"]
+  end
+
+  B["Operator Browser (Desktop / Tablet / Phone)"]
+
+  L -->|"POST /api/agent/telemetry (Bearer)"| API
+  M -->|"POST /api/agent/telemetry (Bearer)"| API
+  W -->|"POST /api/agent/telemetry (Bearer)"| API
+  API --> DB
+  API --> EVAL
+  EVAL --> DB
+  API -->|"Broadcast deltas & alerts"| SSE
+  SSE -->|"GET /api/stream"| B
+  B -->|"Cookie Auth + REST + Static"| UI
+  UI --> API
 ```
 
-## 4. API & SSE Contract
+## 2. Repository Directory Structure
 
-### `POST /api/login` (Public)
-
-Request body (`application/json`, max 4 KB):
-
-```json
-{
-  "username": "admin",
-  "password": "your-password"
-}
+```text
+home-panel/
+├── dashboard/
+│   ├── package.json              # Zero-runtime-dependency Node >= 22.13 app
+│   ├── ecosystem.config.cjs      # PM2 single-instance fork config + env wiring
+│   ├── .env.example              # HOST, PORT, AUTH_*, SESSION_SECRET, DB_PATH
+│   ├── data/                     # SQLite database files (gitignored)
+│   ├── src/
+│   │   ├── index.js              # Bootstraps SQLite, evaluators, HTTP server, graceful shutdown
+│   │   ├── config.js             # Validated env config parser
+│   │   ├── db/
+│   │   │   ├── database.js       # node:sqlite DatabaseSync connection, PRAGMA WAL, migrations
+│   │   │   └── repository.js     # Prepared queries for servers, samples, processes, commands, alerts, settings
+│   │   ├── server/
+│   │   │   ├── httpServer.js     # Router, JSON body parser with size limits, error mapping
+│   │   │   ├── auth.js           # Operator HMAC cookie (hp_session) + Agent SHA-256 Bearer verification
+│   │   │   ├── sse.js            # Bounded SSE client hub (MAX_SSE_CLIENTS) + keepalive heartbeats
+│   │   │   ├── static.js         # Safe path-prefixed static asset server + CSP headers
+│   │   │   └── evaluator.js      # Threshold alert checks, offline sweep, retention pruning
+│   │   └── routes/
+│   │       ├── authRoutes.js     # Login, logout, current operator session
+│   │       ├── agentRoutes.js    # Register, telemetry ingest, command ack
+│   │       └── apiRoutes.js      # Servers CRUD, processes, dry-run commands, alerts, settings
+│   ├── public/
+│   │   ├── index.html            # Authenticated dashboard shell
+│   │   ├── login.html            # Operator login page
+│   │   ├── css/
+│   │   │   ├── tokens.css        # DESIGN.md custom properties
+│   │   │   └── styles.css        # 3-state responsive layout, components, print/a11y rules
+│   │   └── js/
+│   │       ├── api.js            # Fetch wrapper + SSE client with reconnect backoff
+│   │       ├── charts.js         # Pure inline SVG generators (stepped area, mirrored bandwidth, ring gauge)
+│   │       ├── render.js         # DOM renderers for server list, Overview, Processes, Storage/Sensors, Alerts, Settings
+│   │       └── app.js            # Client state store, modal focus traps, keyboard shortcuts
+│   └── test/                     # node:test suites for DB, auth, routes, evaluator, charts
+├── client/
+│   ├── package.json              # Zero-runtime-dependency Node >= 20 app
+│   ├── .env.example              # DASHBOARD_URL, SERVER_ID, AGENT_TOKEN, POLL_MS
+│   ├── sea-config.json           # Node Single Executable Application (SEA) packaging config
+│   ├── data/                     # Persistent traffic counter + dry-run command-audit.log (gitignored)
+│   ├── services/
+│   │   ├── home-panel-client.service      # Linux systemd unit template
+│   │   ├── com.homepanel.client.plist     # macOS launchd plist template
+│   │   ├── install-windows-task.ps1       # Windows Scheduled Task / background runner script
+│   │   └── ecosystem.config.cjs           # Cross-OS PM2 background config
+│   ├── src/
+│   │   ├── index.js              # Main loop, fast/medium/slow tick scheduler, backoff sender
+│   │   ├── config.js             # Env + CLI arg config parser
+│   │   ├── transport.js          # Built-in fetch client with Bearer headers and timeouts
+│   │   ├── stateStore.js         # Local JSON state for monthly cumulative traffic bytes
+│   │   ├── commands.js           # Safe dry-run handler for stop/restart + audit log writer
+│   │   └── collectors/
+│   │       ├── index.js          # Orchestrates OS-specific adapters + capability detection
+│   │       ├── common.js         # Shared OS profile, CPU delta math, memory, uptime helpers
+│   │       ├── linux.js          # /proc & /sys readers (CPU, temp, disks, net, /proc/<pid> HTOP)
+│   │       ├── darwin.js         # macOS vm_stat, df, netstat, ps, sysctl/thermal adapters
+│   │       ├── win32.js          # Windows statfs/wmic/PowerShell CIM & Get-Process adapters
+│   │       └── docker.js         # Optional Docker Engine API probe (unix socket or named pipe)
+│   └── test/                     # node:test suites with fixture parsers for Linux, macOS, Windows
+├── AGENTS.md
+├── ARCHITECTURE.md
+├── DESIGN.md
+├── PLAN-SYSTEM.md
+├── PRD.md
+└── README.md
 ```
 
-- `200 OK` with `Set-Cookie: hp_session=<token>; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600` and `{ "ok": true }`.
-- `401 Unauthorized` with `{ "error": "Invalid username or password." }`.
-- `429 Too Many Requests` when failed attempts exceed 10 per minute from the same IP.
+## 3. Dashboard App (`dashboard/`) Architecture
 
-### `POST /api/logout`
+### 3.1 Runtime & PM2 Configuration
+- **Node.js Built-ins Only:** Uses `node:http`, `node:sqlite`, `node:crypto`, `node:fs/promises`, `node:path`, and `node:test`. No Express, no external ORM, no chart libraries, and no frontend build step.
+- **PM2 (`ecosystem.config.cjs`):** Runs `instances: 1` and `exec_mode: 'fork'`. Keeping a single Node worker ensures `node:sqlite` writes stay serialized in-process without multi-process lock contention and every browser SSE client shares one in-memory broadcast hub.
 
-Clears `hp_session` (`Max-Age=0`) and returns `200 { "ok": true }`.
+### 3.2 SQLite Schema (`node:sqlite` WAL Mode)
 
-### `GET /api/health` (Public)
+On startup, `database.js` enables `PRAGMA journal_mode = WAL;`, `PRAGMA foreign_keys = ON;`, and `PRAGMA busy_timeout = 5000;` before applying idempotent schema DDL:
 
-```json
-{
-  "status": "ok",
-  "uptimeSec": 124,
-  "clients": 2,
-  "samplesBuffered": 62,
-  "lastSampleAt": 1797493496000
-}
-```
+- **`servers`**:
+  - `id TEXT PRIMARY KEY` (UUID or slug-safe ID)
+  - `name TEXT NOT NULL`
+  - `token_hash TEXT NOT NULL` (hex SHA-256 of raw `agentToken`)
+  - `status TEXT NOT NULL DEFAULT 'pending'` (`'pending' | 'active' | 'shutdown'`)
+  - `traffic_quota_gb REAL` (nullable; falls back to global setting)
+  - `os_name TEXT`, `arch TEXT`, `cpu_model TEXT`, `cpu_cores INTEGER`, `ram_total_bytes INTEGER`, `storage_total_bytes INTEGER`, `primary_ip TEXT`, `agent_version TEXT`
+  - `uptime_sec INTEGER`, `last_seen_at INTEGER` (epoch ms), `created_at INTEGER NOT NULL`, `updated_at INTEGER NOT NULL`
+- **`telemetry_samples`**:
+  - `id INTEGER PRIMARY KEY AUTOINCREMENT`
+  - `server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE`
+  - `ts INTEGER NOT NULL` (epoch ms)
+  - `cpu_pct REAL`, `ram_used_bytes INTEGER`, `ram_total_bytes INTEGER`, `temp_c REAL`, `temp_reason TEXT`
+  - `rx_bps REAL`, `tx_bps REAL`, `rx_month_bytes INTEGER`, `tx_month_bytes INTEGER`, `month_key TEXT`
+  - `load_1m REAL`, `load_5m REAL`, `load_15m REAL`
+  - `disks_json TEXT`, `sensors_json TEXT`, `docker_json TEXT`
+  - Index: `idx_samples_server_ts ON telemetry_samples(server_id, ts DESC)`
+- **`process_snapshots`** (latest snapshot per server, upserted via `ON CONFLICT(server_id) DO UPDATE`):
+  - `server_id TEXT PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE`
+  - `ts INTEGER NOT NULL`, `total_count INTEGER NOT NULL`, `running_count INTEGER NOT NULL`, `processes_json TEXT NOT NULL`
+- **`commands`**:
+  - `id TEXT PRIMARY KEY`
+  - `server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE`
+  - `action TEXT NOT NULL` (`'stop' | 'restart'`)
+  - `mode TEXT NOT NULL DEFAULT 'dry-run'`
+  - `status TEXT NOT NULL DEFAULT 'queued'` (`'queued' | 'dispatched' | 'acknowledged' | 'failed'`)
+  - `requested_by TEXT NOT NULL`, `created_at INTEGER NOT NULL`, `acked_at INTEGER`, `result_message TEXT`
+- **`alerts`**:
+  - `id INTEGER PRIMARY KEY AUTOINCREMENT`
+  - `server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE`
+  - `rule_key TEXT NOT NULL` (`'cpu_high' | 'ram_high' | 'disk_high' | 'temp_high' | 'server_offline'`)
+  - `severity TEXT NOT NULL` (`'warning' | 'critical'`)
+  - `message TEXT NOT NULL`, `metric_value REAL`, `threshold_value REAL`
+  - `created_at INTEGER NOT NULL`, `acknowledged_at INTEGER`
+  - Index: `idx_alerts_open ON alerts(acknowledged_at, created_at DESC)`
+- **`settings`**:
+  - `key TEXT PRIMARY KEY`, `value TEXT NOT NULL`, `updated_at INTEGER NOT NULL`
+  - Seeded defaults: `offline_timeout_sec=15`, `retention_hours=24`, `cpu_warn_pct=85`, `ram_warn_pct=90`, `disk_warn_pct=90`, `temp_warn_c=80`, `default_traffic_quota_gb=1000`.
 
-### `GET /api/snapshot`
+### 3.3 HTTP & SSE API Contract
 
-Returns initial state and buffered history for instant hydration or manual retry:
+#### Public & Operator Auth Routes
+- `GET /api/health` -> `200 { ok: true, uptimeSec, dbOk: true, sseClients }`
+- `POST /api/auth/login` -> `{ username, password }` -> sets `hp_session` cookie, `200 { ok: true, username }`
+- `POST /api/auth/logout` -> clears `hp_session` cookie, `200 { ok: true }`
+- `GET /api/auth/me` (cookie required) -> `200 { username }`
 
-```json
-{
-  "host": {
-    "hostname": "homelab-01",
-    "platform": "linux",
-    "release": "6.8.0-generic",
-    "arch": "x64",
-    "uptimeSec": 482910,
-    "cpuCores": 4
-  },
-  "config": {
-    "pollIntervalMs": 2000,
-    "historySize": 300
-  },
-  "latest": {
-    "timestamp": 1797493496000,
-    "health": {
-      "overall": "healthy",
-      "reasons": [],
-      "byMetric": {
-        "cpu": "healthy",
-        "memory": "healthy",
-        "disks": "healthy",
-        "network": "healthy",
-        "temperature": "healthy"
-      }
-    },
-    "cpu": {
-      "usagePercent": 18.4,
-      "loadAvg": [0.42, 0.39, 0.35],
-      "cores": 4
-    },
-    "memory": {
-      "totalBytes": 16777216000,
-      "usedBytes": 6442450944,
-      "availableBytes": 10334765056,
-      "usedPercent": 38.4,
-      "swapTotalBytes": 2147483648,
-      "swapUsedBytes": 0
-    },
-    "disks": {
-      "aggregate": {
-        "totalBytes": 1000204886016,
-        "usedBytes": 420086052126,
-        "availableBytes": 580118833890,
-        "usedPercent": 42.0
-      },
-      "items": [
-        {
-          "device": "/dev/nvme0n1p2",
-          "mountPoint": "/",
-          "fsType": "ext4",
-          "totalBytes": 500107862016,
-          "usedBytes": 210045302046,
-          "availableBytes": 290062559970,
-          "usedPercent": 42.0,
-          "status": "healthy"
-        }
-      ]
-    },
-    "network": {
-      "rxBytesPerSec": 1245184,
-      "txBytesPerSec": 262144,
-      "interfaces": [
-        {
-          "name": "eth0",
-          "rxBytesPerSec": 1245184,
-          "txBytesPerSec": 262144,
-          "rxTotalBytes": 8592041200,
-          "txTotalBytes": 1920412000
-        }
-      ]
-    },
-    "temperature": {
-      "available": true,
-      "primaryC": 46.5,
-      "peakC": 48.0,
-      "reason": null,
-      "sensors": [
-        {
-          "id": "hwmon0/temp1",
-          "label": "Package id 0",
-          "celsius": 46.5
-        }
-      ]
-    }
-  },
-  "history": [
-    {
-      "t": 1797493494000,
-      "cpuPct": 17.9,
-      "memPct": 38.4,
-      "diskPct": 42.0,
-      "netRxBps": 1102000,
-      "netTxBps": 240100,
-      "tempC": 46.2
-    }
-  ]
-}
-```
+#### Dashboard UI Routes (Cookie Required)
+- `GET /api/servers` -> Lists all servers split into active/shutdown counts, latest sample summary, and unread alert count.
+- `POST /api/servers` -> Creates server `{ name, trafficQuotaGb? }`, returns `{ server, agentToken }` (raw token returned once).
+- `GET /api/servers/:id?windowSec=600` -> Server profile, latest sample, time-series history for charts, recent commands, and alerts for this server.
+- `PATCH /api/servers/:id` -> Updates `name`, `trafficQuotaGb`, or `rotateToken: true` (returns new one-time `agentToken`).
+- `DELETE /api/servers/:id` -> Deletes server and cascades its telemetry/processes/commands/alerts.
+- `GET /api/servers/:id/processes` -> Latest HTOP process snapshot (`totalCount`, `runningCount`, `processes[]`).
+- `POST /api/servers/:id/commands` -> `{ action: 'stop' | 'restart' }` -> inserts `queued` `dry-run` command, returns `201 { command }`.
+- `GET /api/alerts?status=all|open` -> Lists alerts newest-first.
+- `POST /api/alerts/:id/ack` -> Marks alert acknowledged.
+- `GET /api/settings` / `PATCH /api/settings` -> Reads or updates global thresholds and retention settings.
+- `GET /api/stream` -> Server-Sent Events stream emitting `snapshot`, `telemetry`, `server-status`, `command-update`, and `alert` events, capped at `MAX_SSE_CLIENTS` (default `50`).
 
-### `GET /api/stream` (`text/event-stream`)
+#### Client Agent Routes (Bearer Token Required)
+- `POST /api/agent/register` -> Upserts static hardware/OS profile (`osName`, `arch`, `cpuModel`, `cpuCores`, `ramTotalBytes`, `storageTotalBytes`, `primaryIp`, `agentVersion`) and marks server `active`.
+- `POST /api/agent/telemetry` -> Validates payload bounds, inserts `telemetry_samples` row, optionally upserts `process_snapshots`, evaluates threshold alerts, marks server `active`, broadcasts SSE update, and returns `{ ok: true, pendingCommands: [...] }` (transitioning returned commands from `queued` to `dispatched`).
+- `POST /api/agent/commands/:commandId/ack` -> `{ status: 'acknowledged' | 'failed', message }` -> updates command row and broadcasts `command-update` via SSE.
 
-- `event: init`: Payload matches `GET /api/snapshot`.
-- `event: sample`: Payload `{ "latest": MetricSample, "point": HistoryPoint }`.
-- Keepalive comment `: keepalive\n\n` every 15 seconds.
+### 3.4 Security & Trust Boundaries
+- **Default Loopback Bind:** `HOST` defaults to `127.0.0.1`. Putting `home-panel` on a LAN or public domain should either configure `HOST=0.0.0.0` explicitly behind TLS/reverse proxy or set `COOKIE_SECURE=true`.
+- **Session Cookie (`hp_session`):** `HttpOnly; SameSite=Lax; Path=/`, 1-hour expiry, HMAC-SHA256 signed with `SESSION_SECRET` (minimum 32 bytes; random ephemeral secret generated on boot if unset, with startup warning). Signature verification uses `crypto.timingSafeEqual`.
+- **Per-Server Agent Tokens:** Generated via `crypto.randomBytes(32).toString('base64url')`, stored only as SHA-256 hex digest in `servers.token_hash`, compared with `crypto.timingSafeEqual`.
+- **Static & CSP Hardening:** `static.js` resolves paths against `public/` and verifies `resolved.startsWith(publicDir + path.sep)`. Responses include `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'` and `X-Content-Type-Options: nosniff`.
+- **Request Limits:** JSON body parser enforces `<= 512 KB` for telemetry/process payloads and `<= 32 KB` for control endpoints.
 
-Keeping `HistoryPoint` compact ensures a full 300-sample `init` payload stays small (under 35 KB).
+## 4. Client App (`client/`) Architecture
 
-## 5. Frontend Architecture
+### 4.1 Cross-OS Collector Matrix
 
-- **State Store (`app.js`):** Holds `connectionState` (`connecting`, `live`, `paused`, `reconnecting`, `error`), `paused`, `theme`, `host`, `latest`, `history`, `expandedCards` (`Set` of metric IDs for phone mode), and `isPhoneViewport` (`window.matchMedia('(max-width: 639px)')`).
-- **Theme Initialization (`theme-init.js`):** Loaded synchronously as a local first-party script in `<head>` (avoiding `'unsafe-inline'` in CSP) to set `data-theme` before first paint.
-- **Pause / Resume Behavior:** Clicking Pause freezes visual updates and updates the stream status badge to `Paused` while keeping state clear. Clicking Resume fetches or applies live samples immediately.
-- **Charts (`charts.js`):** Generates accessible inline `<svg role="img" aria-label="...">` time-series charts with fixed `viewBox`, reserved container height (preventing layout shift), explicit y-axis min/max labels, and pointer/touch inspection that reads out the exact timestamp and value without blocking scroll on touch devices.
+Every collector returns normalized numbers or explicit `null` + reason string when unavailable on the host OS:
 
-## 6. Security, Edge Cases & Known Shortcuts
+| Metric | Linux | macOS (`darwin`) | Windows (`win32`) |
+|---|---|---|---|
+| **OS & Hardware Profile** | `os.platform()`, `/etc/os-release`, `os.cpus()`, `os.totalmem()`, `os.networkInterfaces()` | `os.platform()`, `sw_vers -productVersion`, `os.cpus()`, `os.totalmem()` | `os.platform()`, `os.release()`, `os.cpus()`, `os.totalmem()`, `os.networkInterfaces()` |
+| **CPU Usage %** | Pure `/proc/stat` idle/total delta (zero child process) | `os.cpus()` tick delta across intervals | `os.cpus()` tick delta across intervals |
+| **RAM Used / Total** | Pure `/proc/meminfo` (`MemTotal - MemAvailable`) | `vm_stat` page counts + `os.totalmem()` (fallback `os.freemem()`) | `os.totalmem() - os.freemem()` |
+| **CPU Temperature** | `/sys/class/thermal/thermal_zone*/temp` and `/sys/class/hwmon/hwmon*/temp*_input`; `null` + reason if missing | `osx-cpu-temp` / `ioreg` thermal probe if readable; otherwise `null` + explicit macOS sandboxing reason | WMI `MSAcpi_ThermalZoneTemperature` via PowerShell if permitted; otherwise `null` + explicit reason |
+| **Mounted Disks** | `/proc/mounts` + `fs.promises.statfs` (skipping virtual/pseudo FS) | `df -kP` parsed into mountpoints + capacities | PowerShell `Get-PSDrive -PSProvider FileSystem` / `wmic logicaldisk` |
+| **Bandwidth & Traffic** | `/proc/net/dev` byte deltas + persisted `client/data/traffic-state.json` | `netstat -ibn` byte deltas + persisted `client/data/traffic-state.json` | `netstat -e` / PowerShell `Get-NetAdapterStatistics` deltas + persisted `client/data/traffic-state.json` |
+| **Processes (HTOP)** | Pure `/proc/<pid>/stat`, `/proc/<pid>/cmdline`, `/proc/stat` delta (zero shell) | `ps -axo pid,user,state,%cpu,%mem,rss,comm` | PowerShell `Get-Process` JSON projection (CPU time delta, WorkingSet64, ProcessName) |
+| **Docker Containers (Optional)** | Unix socket `/var/run/docker.sock` HTTP-over-socket `/containers/json?all=1` + `/stats?stream=false` | Unix socket `/var/run/docker.sock` (or `~/.docker/run/docker.sock`) | Named pipe `\\.\pipe\docker_engine` HTTP-over-pipe |
 
-- **Security:** Binds `127.0.0.1` by default, rejects path traversal outside `public/`, caps concurrent SSE clients (`MAX_SSE_CLIENTS`), and enforces CSP without inline scripts.
-- **Edge cases handled:** Non-overlapping async polling guard (prevents slow disk `statfs` calls from piling up), network counter wrap/reset clamped to `0`, first CPU/network tick baseline handled without bogus spikes, and absent hardware thermal sensors reported honestly.
-- **Known shortcuts (`shortcut:`):**
-  - `shortcut: 10-minute history lives in an in-memory ring buffer and resets on process restart; upgrade to SQLite or RRD storage if multi-day persistence is requested.`
-  - `shortcut: collectors target Linux /proc and /sys with minimal os-module fallback on non-Linux dev hosts; add a dedicated cross-platform adapter only if macOS/Windows production targets are added.`
-  - `shortcut: stateless HMAC-signed session cookie with 1-hour expiry and single-user env credentials; upgrade to a server-side session store if immediate per-token revocation or multi-user accounts are needed.`
+### 4.2 Cadence, Backoff & Resilience
+- **Fast Tick (default `2000ms`):** CPU, RAM, Bandwidth, Traffic delta.
+- **Medium Tick (default `4000ms`):** Top processes snapshot (capped at top 150 by CPU/RSS to keep payloads compact).
+- **Slow Tick (default `15000ms`):** Disks, Thermal sensors, Docker containers.
+- **Retry & Backoff:** Failed telemetry POSTs trigger exponential backoff (`2s -> 4s -> 8s -> max 30s`) while continuing local traffic byte accumulation so monthly totals stay accurate across transient network blips.
+
+### 4.3 Background Services & Single-Binary Packaging
+- **Linux:** `systemd` unit (`Restart=always`, `RestartSec=5`) or `pm2`.
+- **macOS:** `launchd` LaunchAgent / LaunchDaemon `.plist` (`KeepAlive: true`, `RunAtLoad: true`).
+- **Windows:** PowerShell installer creating a background Scheduled Task (`AtStartup`) or `pm2` daemon.
+- **Node SEA (`sea-config.json`):** Bundles `client/src/index.js` into a standalone executable for hosts without Node installed.
+
+## 5. Intentional v1 Shortcuts
+
+- `shortcut: single-operator AUTH_USERNAME/AUTH_PASSWORD from env rather than a users table, upgrade when multi-user RBAC is needed`
+- `shortcut: PM2 runs dashboard in single-instance fork mode so SQLite writes and SSE fan-out stay in one process, upgrade to Redis pub/sub + Postgres if horizontal scaling is ever required`
+- `shortcut: Stop and Restart commands execute in safe dry-run audit mode only, upgrade with an explicit opt-in OS power flag after RBAC and 2FA are added`
+- `shortcut: Client process list caps at top 150 processes per snapshot to keep SQLite and SSE payloads small, upgrade with pagination if full kernel-thread inspection is requested`
+

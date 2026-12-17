@@ -1,47 +1,61 @@
 # home-panel
 
-Self-hosted Node.js dashboard for monitoring Linux server condition, health, and live telemetry (CPU, RAM, all mounted disks, network traffic, and temperature) across desktop, tablet, and phone screens, gated behind a username/password login with a 1-hour `HttpOnly` session cookie.
+**Manage your home server in your own panel**
 
-## Quickstart
+`home-panel` is a self-hosted server control and monitoring system split into two independent Node.js applications: a central **Dashboard App** (backed by built-in SQLite via `node:sqlite`, live SSE updates, and PM2 process management) and a lightweight cross-platform **Client App** (compatible with Linux, macOS, and Windows) that reports telemetry over HTTP(S).
 
-Requires Node.js `>= 20.0.0` LTS on a Linux target host.
+## Repository Layout
+
+```text
+home-panel/
+├── dashboard/              # App 1: Web dashboard, SQLite monitoring DB, HTTP API, SSE stream, PM2 config
+├── client/                 # App 2: Cross-platform background agent (Linux, macOS, Windows)
+├── AGENTS.md               # Engineering, security, UI/copy rules, and verification protocol
+├── ARCHITECTURE.md         # System topology, SQLite schema, API contract, and cross-OS collectors
+├── DESIGN.md               # Reference-matched visual tokens, WCAG AA pairs, and responsive layout spec
+├── PLAN-SYSTEM.md          # Part-by-part roadmap, manual verification checklists, and development log
+├── PRD.md                  # Product requirements, metric scope, controls, and v1 boundaries
+└── README.md               # Project overview and quickstart
+```
+
+## Planned Quickstart (Post-Implementation)
+
+### 1. Dashboard App (`dashboard/`)
+
+Requires Node.js `>= 22.13` (for built-in `node:sqlite`) and `pm2` for managed background execution:
 
 ```bash
+cd dashboard
 cp .env.example .env
 # Edit .env and set AUTH_USERNAME, AUTH_PASSWORD, and SESSION_SECRET
+npm test
+pm2 start ecosystem.config.cjs
+```
+
+Open `http://127.0.0.1:3000` in a browser, sign in, and click `+ ADD SERVER` to create a server entry and copy its one-time agent token.
+
+### 2. Client App (`client/`)
+
+Requires Node.js `>= 20` on the target Linux, macOS, or Windows machine (or a packaged Node SEA single binary from `client/dist/`):
+
+```bash
+cd client
+cp .env.example .env
+# Set DASHBOARD_URL, SERVER_ID, and AGENT_TOKEN from the dashboard
 npm test
 npm start
 ```
 
-Open `http://127.0.0.1:3000` in a browser (unauthenticated requests redirect to `/login`).
-
-## Configuration (`.env` or environment variables)
-
-| Variable | Default | Description |
-|---|---|---|
-| `HOST` | `127.0.0.1` | Bind address (`127.0.0.1` keeps access local by default) |
-| `PORT` | `3000` | HTTP server port |
-| `POLL_INTERVAL_MS` | `2000` | Collector poll interval in ms (`1000` to `60000`) |
-| `HISTORY_SIZE` | `300` | Ring buffer capacity (`300` = 10 minutes at 2s) |
-| `MAX_SSE_CLIENTS` | `50` | Maximum concurrent `/api/stream` connections |
-| `AUTH_USERNAME` | `admin` | Operator login username |
-| `AUTH_PASSWORD` | `""` | Operator login password (required for login) |
-| `SESSION_SECRET` | Random on boot | HMAC-SHA256 key for signing `hp_session` cookies |
-| `COOKIE_SECURE` | `false` | Set `true` when served over HTTPS behind a reverse proxy |
-
-## Reverse Proxy & Systemd Notes
-
-- Keep `HOST=127.0.0.1` when placing `home-panel` behind Nginx or Caddy with TLS, set `COOKIE_SECURE=true`, and ensure SSE buffering is disabled (`proxy_buffering off;` in Nginx; the server also sends `X-Accel-Buffering: no`).
-- Run `node src/index.js` under `systemd` with `EnvironmentFile=/path/to/home-panel/.env` for automatic startup and restart.
+Service templates for background execution (`systemd` on Linux, `launchd` on macOS, Task Scheduler / Service wrapper on Windows, and PM2) will live under `client/services/`.
 
 ## Documentation Index
 
-- [PRD.md](./PRD.md): Product scope, metric cards, health thresholds, and responsive desktop/tablet/phone graph rules.
-- [ARCHITECTURE.md](./ARCHITECTURE.md): Zero-dependency Node.js module structure, `/proc` and `/sys` collectors, SSE/HTTP contract, and frontend state flow.
-- [DESIGN.md](./DESIGN.md): Approved design direction, WCAG AA light/dark Tailwind CSS tokens, Apple-style squircle controls, typography, and three-state responsive layout.
-- [AGENTS.md](./AGENTS.md): Engineering standards, UI/accessibility rules, verification commands, and tracking workflow.
-- [DEVELOPMENT-PART.md](./DEVELOPMENT-PART.md): Part-by-part implementation roadmap, checklists, development log, and decision ledger.
+- [PRD.md](./PRD.md): Product scope, server profile & resource views, HTOP process view, and safe dry-run controls.
+- [ARCHITECTURE.md](./ARCHITECTURE.md): Two-app architecture, `node:sqlite` schema, HTTP/SSE contracts, and Linux/macOS/Windows collectors.
+- [DESIGN.md](./DESIGN.md): Visual tokens, verified WCAG AA contrast ratios, three-state responsive layout, and UI copy rules.
+- [AGENTS.md](./AGENTS.md): Mandatory read order, engineering discipline, security boundaries, and delivery gates.
+- [PLAN-SYSTEM.md](./PLAN-SYSTEM.md): Part-by-part plan, manual verification checklists for the owner, and chronological log.
 
 ## Status
 
-- **Current Status:** v1 implemented and automated-verified (`25/25` `node:test` + live `curl`/SSE checks); manual browser click-through pending on client browser (`chrome_devtools` MCP and local Chrome binary were unavailable in the workspace sandbox).
+- **Current Phase:** Part 0 (Workspace Reset & System Specifications) complete; awaiting owner manual review and `DESIGN.md` approval before Part 1 begins.

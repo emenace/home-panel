@@ -1,168 +1,183 @@
-# Design Direction & Tokens: home-panel
+# Design System: home-panel
 
-**Status:** Approved (2026-12-17; Tailwind CSS palette, Apple-style squircle buttons/inputs, and login screen confirmed by owner).
-**Date:** 2026-12-17
+**Status:** Draft from User Reference Screenshot (Requires Owner Approval before Part 3 UI Implementation)
+**Brand:** `home-panel`
+**Tagline:** `Manage your home server in your own panel`
 
-## 1. Design Read & Liveliness Dials
+## 1. Visual Direction & Screenshot Alignment
 
-> Reading this as: real-time Linux server monitoring dashboard for self-hosted and homelab operators, in an industrial instrument-panel style, dial `ENERGY 1 / RHYTHM 2 / MOTION 1`.
+The design follows the owner's uploaded reference screenshot: a crisp, architectural three-pane operator console with an obsidian left navigation rail (`#0B0C0B`), acid-lime primary action highlights (`#C6F36A`), deep forest-pine active server selection and active tabs (`#13322B`), a subtle cool-grey server directory (`#F7F8F7`), and a high-contrast white telemetry workspace (`#FFFFFF`) divided by `1px` structural hairlines (`#E6E8E7`) instead of heavy shadows or nested boxes.
 
-- **ENERGY: 1** (calm, high-legibility instrument readout suited to both bright daylight and dark server rooms)
-- **RHYTHM: 2** (shared card grammar with deliberate layout breaks across compute, I/O + thermal, and full-width disk inventory)
-- **MOTION: 1** (functional state transitions only: hover/active feedback and phone graph expand/collapse; zero ambient loops, pulses, or decorative animation; respects `prefers-reduced-motion`)
+To uphold `antislop` honesty rules (R-23, R-24, R-38), non-existent mock sections from the reference graphic (`Finances`, `Backups`, `Firewall`, and the fictional `Rayna Franci` avatar) are replaced with real `home-panel` views and the authenticated operator's real username.
 
-### Liveliness Levers
+### Antislop Dials
+- **ENERGY: 2** (High-contrast obsidian + forest pine + acid-lime precision console; restrained, purposeful accent placement.)
+- **RHYTHM: 2** (Asymmetric three-column workspace: Info + stepped sparklines on top, mirrored Bandwidth + circular Traffic ring in the middle, horizontal Docker progress list at the bottom.)
+- **MOTION: 1** (Crisp CSS hover/focus transitions and active state feedback only; zero decorative pulses, bounces, or endless loops; honors `prefers-reduced-motion: reduce`.)
 
-- **Focal point:** Top host health status badge paired with the primary numeric reading on each of the five cards.
-- **Hierarchical contrast:** Large tabular numerals for live metric values, secondary weight for unit/sub-metrics, and muted captions for axis bounds and timestamps.
-- **Structural whitespace:** Defined spacing scale separating the status strip from the card grid and separating cards cleanly (tighter register on phone viewports).
-- **One deliberate accent:** Tailwind `teal-700` (`#0F766E`) in light mode and `teal-400` (`#2DD4BF`) in dark mode, reserved for active focus rings, primary control highlight, and primary chart strokes. Tailwind `amber-700` (`#B45309`) / `amber-400` (`#FBBF24`) appears solely as the secondary chart series for Network TX differentiation.
-- **Identity motif:** Crisp 1px instrument borders, calibrated hairline ruler ticks along chart bounds, aligned `tabular-nums` values across every readout, and Apple-style squircle button corners (`--radius-button: 12px` with `corner-shape: squircle`).
-
-## 2. Purpose-Gate Decision Log (R-31)
-
-- **Tailwind CSS color palette (`slate` neutrals + `teal` accent + `green`/`amber`/`red` status):** Uses standard, well-calibrated Tailwind v3/v4 hex tokens in both light and dark themes without generic blue-purple gradients (R-01, R-21, R-29).
-- **Apple-style squircle buttons (`--radius-button: 12px` + `corner-shape: squircle`):** Gives interactive buttons a distinct tactile shape compared to `10px` cards and `6px` inner bars, while preserving full `border-radius` fallback in browsers without `corner-shape` support (R-11).
-- **Working Light / Dark toggle:** Monitoring dashboards are used at all hours, so both themes ship as first-class modes rather than forcing dark mode alone (R-21, R-34).
-- **System sans + small tabular mono:** System sans keeps UI labels crisp at every zoom level; monospace is restricted to small tabular metrics and mount paths for vertical alignment, avoiding large monospace headings (R-06).
-- **Varied card proportions (RHYTHM 2):** CPU and RAM share equal width, Network (dual-series) sits wider than Temperature, and All Disks spans full width to fit multi-mount rows cleanly instead of forcing five identical tiles (R-05, R-14).
-- **Flat surfaces with 1px borders instead of heavy shadows/glass:** Keeps dense telemetry legible without floating card stacks or frosted blur layers (R-10, R-12).
-- **Question-first chart titles:** Every graph states what it answers (for example, "CPU usage (%) over the last 10 minutes") so charts communicate rather than fill space.
-- **Real non-pulsing state dot:** The header stream dot marks live, paused, reconnecting, or disconnected state paired with explicit text, with no glow and no endless pulse (R-13, R-19).
-- **No decorative emojis or stock library icon clutter:** Status badges pair concise text with minimal geometric SVG state marks (`check`, `triangle`, `octagon`) where shape reinforces color (R-04).
-
-## 3. Color System (Tailwind CSS Palette) & Verified WCAG AA Tokens
-
-All colors use standard Tailwind CSS palette tokens (`slate`, `teal`, `amber`, `green`, `red`). Every pairing below was verified with `antislop-human/contrast-check.py` (normal text `>= 4.5:1`, UI boundaries/dots `>= 3.0:1`).
+## 2. CSS Custom Properties (`:root` Tokens)
 
 ```css
 :root {
-  /* Tailwind CSS light tokens: slate-50, white, slate-100, slate-900, slate-600, slate-200, slate-500 */
-  --bg: #F8FAFC;
-  --surface: #FFFFFF;
-  --surface-subtle: #F1F5F9;
-  --text-primary: #0F172A;
-  --text-muted: #475569;
-  --border: #E2E8F0;
-  --border-strong: #64748B;
-  /* Tailwind teal-700, white, amber-700 */
-  --accent: #0F766E;
-  --accent-ink: #FFFFFF;
-  --series-primary: #0F766E;
-  --series-secondary: #B45309;
-  /* Tailwind green-800/100/700, amber-800/100/700, red-800/100/700 */
-  --status-ok-fg: #166534;
-  --status-ok-bg: #DCFCE7;
-  --status-ok-dot: #15803D;
-  --status-warn-fg: #92400E;
-  --status-warn-bg: #FEF3C7;
-  --status-warn-dot: #B45309;
-  --status-crit-fg: #991B1B;
-  --status-crit-bg: #FEE2E2;
-  --status-crit-dot: #B91C1C;
-  /* Radius scale: inner badges/bars, cards, and Apple-style squircle buttons */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-button: 12px;
-}
+  /* Navigation Rail (Obsidian) */
+  --rail-bg: #0B0C0B;
+  --rail-surface-hover: #171A18;
+  --rail-fg: #F4F6F5;
+  --rail-brand: #A6B0AC;
+  --rail-divider: #202421;
 
-[data-theme="dark"] {
-  /* Tailwind CSS dark tokens: slate-900, slate-800, slate-700, slate-50, slate-300, slate-400 */
-  --bg: #0F172A;
-  --surface: #1E293B;
-  --surface-subtle: #334155;
-  --text-primary: #F8FAFC;
-  --text-muted: #CBD5E1;
-  --border: #334155;
-  --border-strong: #94A3B8;
-  /* Tailwind teal-400, teal-950, amber-400 */
-  --accent: #2DD4BF;
-  --accent-ink: #042F2E;
-  --series-primary: #2DD4BF;
-  --series-secondary: #FBBF24;
-  /* Tailwind green-300/900/400, amber-200/900/400, red-200/900/400 */
-  --status-ok-fg: #86EFAC;
-  --status-ok-bg: #14532D;
-  --status-ok-dot: #4ADE80;
-  --status-warn-fg: #FDE68A;
-  --status-warn-bg: #78350F;
-  --status-warn-dot: #FBBF24;
-  --status-crit-fg: #FECACA;
-  --status-crit-bg: #7F1D1D;
-  --status-crit-dot: #F87171;
-}
-```
+  /* Acid-Lime Accent (Active Rail Item & Primary CTA) */
+  --accent-lime: #C6F36A;
+  --accent-lime-hover: #B9E85A;
+  --accent-lime-ink: #0B0C0B;
 
-### Button & Form Control Shape (Apple-Style Squircle)
+  /* Forest Pine (Selected Server, Active Tab, Primary Telemetry) */
+  --pine-deep: #13322B;
+  --pine-hover: #194138;
+  --pine-pill-bg: #1E433B;
+  --pine-pill-fg: #D7E5E0;
+  --pine-muted: #B7CBC4;
+  --pine-chart: #0E5245;
+  --pine-line: #225246;
+  --pine-area-fill: rgba(14, 82, 69, 0.08);
+  --pine-upload: #486860;
+  --pine-upload-fill: rgba(72, 104, 96, 0.08);
 
-All interactive buttons (Sign in, Sign out, Pause/Resume, Theme toggle, Retry connection, and phone `.graph-toggle`) and form inputs use a continuous squircle corner profile rather than pill shapes or sharp rectangles:
+  /* Light Workspaces & Surfaces */
+  --list-bg: #F7F8F7;
+  --list-hover: #EDF0EE;
+  --canvas-bg: #FFFFFF;
+  --surface-subtle: #EFF1F0;
+  --surface-subtle-hover: #E3E7E5;
+  --pill-bg: #E8ECEA;
+  --pill-fg: #3E4A45;
+  --track-bg: #E6E8E7;
 
-```css
-button,
-input {
-  border-radius: var(--radius-button);
-  corner-shape: squircle;
+  /* Typography & Structural Borders */
+  --ink-primary: #111614;
+  --ink-secondary: #525E59;
+  --border-hairline: #E6E8E7;
+  --border-control: #727F7A;
+
+  /* Semantic Status */
+  --status-ok: #0E5245;
+  --status-warn: #9A5B00;
+  --status-danger: #B91C1C;
+  --badge-alert-bg: #C92A2A;
+  --badge-alert-fg: #FFFFFF;
+
+  /* Radii & Spacing */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 }
 ```
 
-`border-radius: 12px` provides the fallback in browsers that do not yet implement `corner-shape: squircle`.
+## 3. Verified WCAG AA Contrast Pairs
 
-### Measured Contrast Table
+Every pairing below was computed using `antislop-human/contrast-check.py` (WCAG 2.x relative luminance formula). Thresholds: `>= 4.5:1` for normal text, `>= 3.0:1` for large text (18px+) and non-text UI boundaries/chart strokes (WCAG 1.4.11).
 
-| Pairing | Light Ratio | Dark Ratio | Standard |
-|---|---|---|---|
-| `--text-primary` on `--bg` | `17.06:1` | `17.06:1` | Pass (`>= 4.5:1`) |
-| `--text-primary` on `--surface` | `17.85:1` | `13.98:1` | Pass (`>= 4.5:1`) |
-| `--text-muted` on `--surface` | `7.58:1` | `9.85:1` | Pass (`>= 4.5:1`) |
-| `--text-muted` on `--bg` | `7.24:1` | `12.02:1` | Pass (`>= 4.5:1`) |
-| `--accent` on `--surface` | `5.47:1` | `7.86:1` | Pass (`>= 4.5:1`) |
-| `--accent-ink` on `--accent` | `5.47:1` | `7.77:1` | Pass (`>= 4.5:1`) |
-| `--accent` focus ring on `--bg` | `5.23:1` | `9.59:1` | Pass (`>= 3.0:1`) |
-| `--border-strong` on `--surface` | `4.76:1` | `5.71:1` | Pass UI (`>= 3.0:1`) |
-| `--series-primary` on `--surface` | `5.47:1` | `7.86:1` | Pass UI (`>= 3.0:1`) |
-| `--series-secondary` on `--surface` | `5.02:1` | `8.76:1` | Pass UI (`>= 3.0:1`) |
-| `--status-ok-fg` on `--status-ok-bg` | `6.49:1` | `6.49:1` | Pass (`>= 4.5:1`) |
-| `--status-warn-fg` on `--status-warn-bg` | `6.37:1` | `7.28:1` | Pass (`>= 4.5:1`) |
-| `--status-crit-fg` on `--status-crit-bg` | `6.80:1` | `6.93:1` | Pass (`>= 4.5:1`) |
-| `--status-ok-dot` / `warn-dot` / `crit-dot` on `--surface` | `5.02` / `5.02` / `6.47:1` | `8.40` / `8.76` / `5.29:1` | Pass UI (`>= 3.0:1`) |
+| Usage | Foreground | Background | Ratio | Verdict |
+|---|---|---|---|---|
+| Rail nav text | `#F4F6F5` | `#0B0C0B` | `18.05:1` | PASS (Normal & Large) |
+| Rail brand mark / tagline | `#A6B0AC` | `#0B0C0B` | `8.80:1` | PASS (Normal & Large) |
+| Rail active item & `+ ADD SERVER` | `#0B0C0B` | `#C6F36A` | `15.33:1` | PASS (Normal & Large) |
+| Rail alert count badge | `#FFFFFF` | `#C92A2A` | `5.46:1` | PASS (Normal & Large) |
+| Workspace primary text | `#111614` | `#FFFFFF` | `18.28:1` | PASS (Normal & Large) |
+| Server list primary text | `#111614` | `#F7F8F7` | `17.17:1` | PASS (Normal & Large) |
+| Workspace secondary text | `#525E59` | `#FFFFFF` | `6.77:1` | PASS (Normal & Large) |
+| Server list secondary text | `#525E59` | `#F7F8F7` | `6.35:1` | PASS (Normal & Large) |
+| Server spec pill (unselected) | `#3E4A45` | `#E8ECEA` | `7.76:1` | PASS (Normal & Large) |
+| Selected server title & active tab | `#FFFFFF` | `#13322B` | `13.83:1` | PASS (Normal & Large) |
+| Selected server IP / subtitle | `#B7CBC4` | `#13322B` | `8.13:1` | PASS (Normal & Large) |
+| Selected server spec pill | `#D7E5E0` | `#1E433B` | `8.42:1` | PASS (Normal & Large) |
+| Action buttons (`STOP`, `RESTART`, `⋮`) | `#111614` | `#EFF1F0` | `16.11:1` | PASS (Normal & Large) |
+| Traffic ring & OK status text | `#0E5245` | `#FFFFFF` | `9.08:1` | PASS (Normal & Large) |
+| CPU / RAM / Download chart stroke | `#225246` | `#FFFFFF` | `8.89:1` | PASS (Normal & Non-text) |
+| Upload chart stroke | `#486860` | `#FFFFFF` | `6.13:1` | PASS (Normal & Non-text) |
+| Focus ring on rail & pine row | `#C6F36A` | `#13322B` | `10.82:1` | PASS (Non-text >= 3.0) |
+| Focus ring on white workspace | `#0E5245` | `#FFFFFF` | `9.08:1` | PASS (Non-text >= 3.0) |
+| Warning status text | `#9A5B00` | `#FFFFFF` | `5.43:1` | PASS (Normal & Large) |
+| Danger status text | `#B91C1C` | `#FFFFFF` | `6.47:1` | PASS (Normal & Large) |
+| Control/input border on canvas | `#727F7A` | `#FFFFFF` | `4.17:1` | PASS (Non-text >= 3.0) |
+| Control/input border on list | `#727F7A` | `#F7F8F7` | `3.92:1` | PASS (Non-text >= 3.0) |
+| Control/input border on subtle btn | `#727F7A` | `#EFF1F0` | `3.68:1` | PASS (Non-text >= 3.0) |
 
-## 4. Typography & Spacing Scale
+## 4. Theme Choice Rationale (R-21 & R-37)
 
-- **Sans stack:** `"Segoe UI", -apple-system, BlinkMacSystemFont, "Liberation Sans", "Noto Sans", sans-serif`
-- **Tabular telemetry stack:** `ui-monospace, SFMono-Regular, "Liberation Mono", "DejaVu Sans Mono", monospace` with `font-variant-numeric: tabular-nums`
-- **Fluid scale:**
-  - Page `<h1>` title: `clamp(1.125rem, 1rem + 0.6vw, 1.375rem)`
-  - Primary card metric value: `clamp(1.5rem, 1.25rem + 1.1vw, 2.125rem)`
-  - Card `<h2>` heading: `1rem` (`600` weight)
-  - Body / secondary readout: `0.9375rem` (`15px`), chart captions `0.8125rem` (`13px`)
-- **Spacing register:**
-  - Phone (`< 640px`): `12px` page padding, `12px` grid gap, `14px` card padding
-  - Tablet / Desktop (`>= 640px`): `20px` to `24px` page padding, `16px` grid gap, `18px` to `20px` card padding
+The owner provided an explicit screenshot featuring a signature **hybrid obsidian-rail + crisp-light-canvas theme** (rather than a dual light/dark toggle). Preserving this exact visual balance avoids diluting the reference identity. All components and contrast ratios are engineered specifically around this hybrid palette.
 
-## 5. Three-State Responsive Layout & Phone Graph Expansion
+## 5. Typography Scale
 
-1. **Phone (`< 640px`):**
-   - Single-column stack, zero horizontal overflow (`min-width: 0` on all grid children).
-   - Graphs are collapsed by default so the phone screen shows real-time values at high scan density.
-   - Each card renders a compact, borderless icon-only downward-arrow button (`<button type="button" class="graph-toggle" aria-expanded="false" aria-controls="graph-<metric>" aria-label="Show <metric> graph">`) in the card header (`44x44px` touch area), and tapping or clicking anywhere on the card body on phone viewports toggles its graph inline; multiple cards can stay expanded independently.
-2. **Tablet (`640px` to `1023px`):**
-   - Two-column grid: Row 1 (`CPU`, `RAM`), Row 2 (`Network`, `Temperature`), Row 3 (`All Disks` spanning 2 columns).
-   - All five graphs render inline automatically; `.graph-toggle` is hidden (`display: none`) and removed from focus flow.
-3. **Desktop (`>= 1024px`):**
-   - Centered container (`max-width: 1360px`).
-   - Row 1: `CPU` (`1fr`) + `RAM` (`1fr`).
-   - Row 2: `Network` (`7fr`) + `Temperature` (`5fr`).
-   - Row 3: `All Disks` spanning full width, displaying the per-disk breakdown alongside the aggregate usage graph.
-   - All five graphs render inline automatically; `.graph-toggle` is hidden.
+`home-panel` loads zero external font CDNs so offline homelab LAN deployments never block render or fail CSP. System geometric sans (`--font-sans`) renders crisp labels, while `--font-mono` with `font-variant-numeric: tabular-nums` aligns live CPU percentages, IP addresses, PIDs, and traffic counters without horizontal jitter.
 
-## 6. Accessibility, Interaction & Copy Standards
+- **Page / Section Heading (`h1` / `h2`):** `18px` (`1.125rem`), weight `600`, line-height `1.3`
+- **Card Title:** `15px` (`0.9375rem`), weight `600`, line-height `1.35`
+- **Body & Table Cells:** `13.5px` (`0.84375rem`), weight `400/500`, line-height `1.45`
+- **Metadata / Axis Labels / Spec Pills:** `12px` (`0.75rem`), weight `500`, line-height `1.35`
+- **Hero Gauge Center Value (`Traffic usage` %):** `24px` (`1.5rem`), weight `600`, tabular numerals
 
-- **Document semantics:** `<html lang="en">`, unique `<title>`, `<header>`, `<main>`, `<footer>`, single `<h1>`, `<h2>` per card, zoomable viewport meta (`width=device-width, initial-scale=1`, never `user-scalable=no`).
-- **Base interaction layer:** `cursor: pointer` on enabled interactive controls; `cursor: not-allowed` on disabled controls; `2px solid var(--accent)` `:focus-visible` outline with `2px` offset.
-- **Motion safety:** Wrap transitions in `@media (prefers-reduced-motion: no-preference)`; keep duration short (`150ms`).
-- **Honest UI state copy:**
-  - Loading: `"Connecting to host metrics stream..."`
-  - Empty graph (< 2 points): `"Collecting live samples. Graph appears after two readings."`
-  - Unavailable temperature: `"No thermal sensors exposed by this host kernel (common on virtual machines or WSL2)."`
-  - Stream error: `"Live metrics stream disconnected. Check that the home-panel service is running."` with a working `"Retry connection"` button.
-  - Login screen (`/login`): Centered single-column card with `<h1>` ("Sign in to home-panel"), visible `<label for="username">` and `<label for="password">`, `min-height: 44px` fields and `"Sign in"` submit button, `"Signing in..."` loading state, inline error alert (`role="alert"`), and session-expired notice when redirected with `?expired=1` ("Your 1-hour session expired. Sign in again."). Focused inputs scroll into view on mobile keyboards.
+## 6. Three-State Responsive Layout
+
+1. **Desktop (`>= 1120px`):**
+   - Fixed three-column grid: `200px` obsidian rail + `280px` server list column + `1fr` workspace.
+   - Workspace internal grid:
+     - Top bar (`48px` height): `Overview`, `Processes <N>`, `Storage & Sensors` tabs flush-left, per-server `Settings` gear button flush-right, separated by a `1px` `--border-hairline` bottom border.
+     - Upper 2-column split: Left `300px` `Info` panel; Right `1fr` stacked `CPU usage` and `RAM usage` stepped charts.
+     - Middle 2-column split: Left `1.6fr` mirrored `Bandwidth` chart; Right `1fr` `Traffic usage` circular ring gauge.
+     - Bottom full-width panel: `Docker containers` (`All | Active | Shutdown`) or explicit unavailable state.
+2. **Tablet (`768px` to `1119px`):**
+   - Rail compacts to `68px` icon rail with tooltips/accessible labels (`aria-label`) plus a clear `Servers` drawer toggle button (`>= 44x44px`) so the server list opens as an accessible slide-over sheet (`Escape` closes and returns focus to trigger).
+   - Upper `Info` + CPU/RAM stack cleanly into a balanced 2-column or single-column grid without cramping sparklines.
+3. **Phone (`< 768px`):**
+   - Sticky compact header (`52px`) containing `home-panel` title, labeled `Menu` button, and labeled `Servers` button (`>= 44x44px` tap targets, `8px` gap).
+   - Navigation rail and Server list open as accessible modal drawers (`Escape` closes, focus trapped).
+   - Workspace tabs scroll horizontally only inside their own nav strip if needed (never triggering page-level horizontal overflow) with `>= 44px` tap height.
+   - All workspace cards (`Info`, `CPU usage`, `RAM usage`, `Bandwidth`, `Traffic usage`, `Docker containers`) stack vertically in a single column (`100%` width, zero horizontal overflow, clean reflow at `200%` zoom).
+
+## 7. Component & Visualization Rules
+
+- **Hairline Grid Construction:** Panels share `1px solid var(--border-hairline)` borders cleanly instead of stacked rounded cards with drop shadows. Only modal dialogs and mobile/tablet slide-over drawers carry a subtle elevation shadow (`0 12px 32px rgba(11, 12, 11, 0.16)`) to separate overlay layers from the canvas.
+- **Info Card & Controls:**
+  - Two-column key/value table (`OS`, `CPU`, `Memory`, `Storage`, `IP`, `Temp`, `Uptime`).
+  - Bottom action row: `<button type="button">` for `STOP` (with power icon), `RESTART`, and `⋮` (more options: Edit server, Rotate token, Delete server).
+  - Clicking `STOP` or `RESTART` opens a confirmation dialog clearly stating: *"Dry-run mode: this queues a simulated stop/restart command to the client audit log without shutting down the host OS."*
+- **Stepped Area Charts (`CPU usage`, `RAM usage`):**
+  - Inline `<svg>` rendered with crisp stepped (`step-after`) paths (`1.5px` `--pine-line` stroke + subtle `--pine-area-fill` fill), dashed horizontal baseline reference lines, and live right-side scale labels (`current %` and `min %`).
+- **Mirrored Bandwidth Chart (`Bandwidth`):**
+  - Inline `<svg>` split across a central horizontal baseline: `download` peaks upward in `--pine-line` with live Mbps label on right; `upload` peaks downward in `--pine-upload` with live Mbps label on right.
+- **Traffic Usage Ring Gauge (`Traffic usage`):**
+  - Inline `<svg>` circular arc (`270deg` open-bottom sweep matching screenshot, `7px` stroke width, `#E6E8E7` track, `--pine-chart` active arc) with centered percentage (`67%` style) and `used / quota` subtitle.
+- **Docker Containers Panel:**
+  - Filter tabs (`All`, `Active`, `Shutdown`) as real `<button type="button" aria-pressed="...">` controls.
+  - Two-column container grid on desktop (`1fr 1fr`), single column on narrow screens, showing container name, short ID, and horizontal thin progress bars for `CPU: X%` and `RAM: Y%`.
+- **HTOP Processes View (`Processes <N>`):**
+  - Top resource bar (Tasks total/running, CPU%, RAM%, 1m/5m/15m Load).
+  - Filter input (`<label for="proc-filter">`) + `Pause` / `Resume` live toggle button.
+  - Sortable table (`PID`, `USER`, `STATE`, `CPU%`, `MEM%`, `RSS`, `COMMAND`) with `aria-sort` attributes on active header button and monospace tabular values.
+
+## 8. Required UI States & Accessibility
+
+- **Empty State:** When zero servers exist, the workspace displays a focused onboarding prompt explaining how to add a server and providing a primary `+ ADD SERVER` button.
+- **Pending Server State:** Shows server name, copyable setup snippet reminder, and explicit message waiting for first agent heartbeat.
+- **Offline / Shutdown Server State:** Clearly badges the server as `Shutdown / Offline` with `last_seen_at` timestamp and retains last known profile/historical metrics without inventing live points.
+- **Unavailable Sensor / Docker State:** Displays `Unavailable (<reason>)` in plain text (never `0 C` or fake container rows).
+- **Error / Reconnect State:** Inline banner with error cause and working `Retry` button (`<button type="button">`).
+- **Keyboard & Focus:** Every button, link, tab, input, and table sort header uses native HTML semantics, shows `cursor: pointer` when enabled, and displays a `2px solid` high-contrast `:focus-visible` ring (`#0E5245` on light surfaces, `#C6F36A` on dark rail/pine surfaces).
+
+## 9. R-31 Design Rationale Ledger
+
+| Decision | One-Line Reason |
+|---|---|
+| Obsidian rail (`#0B0C0B`) + white canvas (`#FFFFFF`) | Anchors persistent server-fleet navigation separately from dense telemetry charts, matching the owner's screenshot. |
+| Acid-lime (`#C6F36A`) restricted to active nav & `+ ADD SERVER` | Keeps the single bright accent focused on current location and the primary onboarding action. |
+| Forest pine (`#13322B`) for selected server & active tab | Creates unmistakable contrast (`13.83:1`) between the active target host and inactive rows. |
+| `1px` hairline grid instead of shadowed cards | Fits maximum telemetry density (Info, CPU, RAM, Bandwidth, Traffic, Docker) into one viewport without nested-box clutter. |
+| Inline SVG charts with zero external chart dependencies | Keeps the dashboard instant-loading offline on local homelabs with strict `script-src 'self'` CSP. |
+| System geometric sans + tabular monospace numerals | Prevents live-updating percentages, PIDs, and Mbps readouts from shifting horizontally on 2-second ticks. |
+
