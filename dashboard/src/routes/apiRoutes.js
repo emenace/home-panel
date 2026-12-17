@@ -34,7 +34,7 @@ export async function handleApiRoutes({
   const clientRepo = {
     owner: config.clientRepoOwner || 'emenace',
     name: config.clientRepoName || 'home-panel',
-    branch: config.clientRepoBranch || 'development'
+    branch: config.clientRepoBranch || 'main'
   };
   if (!session) {
     sendJson(res, 401, { ok: false, error: 'Unauthorized' });

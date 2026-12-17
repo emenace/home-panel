@@ -73,7 +73,7 @@ export function loadConfig(env = process.env, baseDir = DEFAULT_DASHBOARD_DIR) {
     maxSseClients: parseIntBound(env.MAX_SSE_CLIENTS, 50, 1, 1000),
     clientRepoOwner: (env.CLIENT_REPO_OWNER || 'emenace').trim() || 'emenace',
     clientRepoName: (env.CLIENT_REPO_NAME || 'home-panel').trim() || 'home-panel',
-    clientRepoBranch: (env.CLIENT_REPO_BRANCH || 'development').trim() || 'development'
+    clientRepoBranch: (env.CLIENT_REPO_BRANCH || 'main').trim() || 'main'
   };
 }
 

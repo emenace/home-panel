@@ -341,11 +341,24 @@ async function refreshServerList(preferId = null) {
 }
 
 function openAddServerModal(trigger) {
+  document.getElementById('modal-add-title').textContent = 'Add Server';
   document.getElementById('add-server-form').reset();
   document.getElementById('add-server-form').classList.remove('hidden');
   document.getElementById('add-server-token-view').classList.add('hidden');
   document.getElementById('add-server-error').classList.add('hidden');
   openModal('modal-add-server', trigger);
+}
+
+function openTokenCommandModal({ id, agentToken, clientRepo, title = 'Agent Setup Command', trigger = null }) {
+  state.lastCreatedServer = { id, agentToken, clientRepo };
+  document.getElementById('modal-add-title').textContent = title;
+  document.getElementById('add-server-form').classList.add('hidden');
+  document.getElementById('add-server-token-view').classList.remove('hidden');
+  document.getElementById('new-server-token-box').textContent = agentToken;
+  renderSetupCommand();
+  if (document.getElementById('modal-add-server').classList.contains('hidden')) {
+    openModal('modal-add-server', trigger);
+  }
 }
 
 function openPowerModal(action, trigger) {
@@ -553,15 +566,12 @@ function bindEvents() {
 
     try {
       const res = await api.createServer(payload);
-      state.lastCreatedServer = {
+      openTokenCommandModal({
         id: res.server.id,
         agentToken: res.agentToken,
-        clientRepo: res.clientRepo
-      };
-      document.getElementById('add-server-form').classList.add('hidden');
-      document.getElementById('add-server-token-view').classList.remove('hidden');
-      document.getElementById('new-server-token-box').textContent = res.agentToken;
-      renderSetupCommand();
+        clientRepo: res.clientRepo,
+        title: 'Add Server - Setup Command'
+      });
       await refreshServerList(res.server.id);
     } catch (err) {
       errEl.textContent = err.message;
@@ -639,11 +649,15 @@ function bindEvents() {
     const fb = document.getElementById('edit-server-feedback');
     try {
       const res = await api.updateServer(state.selectedServerId, { rotateToken: true });
-      document.getElementById('rotated-token-box').textContent = res.agentToken;
-      document.getElementById('rotated-token-wrap').classList.remove('hidden');
-      fb.textContent = 'Agent token rotated. Update the client config with the new token.';
-      fb.className = 'form-feedback form-feedback--ok';
-      fb.classList.remove('hidden');
+      closeModal('modal-server-settings');
+      openTokenCommandModal({
+        id: res.server.id,
+        agentToken: res.agentToken,
+        clientRepo: res.clientRepo,
+        title: 'Token Revoked - Agent Setup Command',
+        trigger: els.serverSettingsBtn
+      });
+      showNotice(`Previous token revoked for "${res.server.name}". Copy the new setup command.`, 'ok');
     } catch (err) {
       fb.textContent = err.message;
       fb.className = 'form-feedback form-feedback--error';

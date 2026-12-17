@@ -1,7 +1,7 @@
 const DEFAULT_REPO = {
   owner: 'emenace',
   name: 'home-panel',
-  branch: 'development'
+  branch: 'main'
 };
 
 function quotePosix(value) {
@@ -26,7 +26,7 @@ export function buildClientInstallCommand({
   const archiveRoot = `${name}-${branch.replace(/\//g, '-')}`;
 
   if (os === 'windows') {
-    const zipUrl = `https://github.com/${owner}/${name}/archive/refs/heads/${branch}.zip`;
+    const zipUrl = `https://codeload.github.com/${owner}/${name}/zip/refs/heads/${branch}`;
     const envLines = [
       `DASHBOARD_URL=${cleanUrl}`,
       `SERVER_ID=${serverId}`,
@@ -38,6 +38,8 @@ export function buildClientInstallCommand({
       .join(',');
 
     return (
+      `$ErrorActionPreference='Stop';` +
+      `[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;` +
       `$d=Join-Path $env:USERPROFILE 'home-panel-client';` +
       `$z=Join-Path $env:TEMP 'hp-client.zip';` +
       `$x=Join-Path $env:TEMP 'hp-extract';` +
@@ -52,7 +54,7 @@ export function buildClientInstallCommand({
     );
   }
 
-  const tarUrl = `https://github.com/${owner}/${name}/archive/refs/heads/${branch}.tar.gz`;
+  const tarUrl = `https://codeload.github.com/${owner}/${name}/tar.gz/refs/heads/${branch}`;
   const clientEntry = `${archiveRoot}/client`;
 
   return (
@@ -63,4 +65,3 @@ export function buildClientInstallCommand({
     `if command -v pm2 >/dev/null 2>&1; then pm2 delete home-panel-client >/dev/null 2>&1 || true; pm2 start services/ecosystem.config.cjs; else nohup node src/index.js > client.log 2>&1 & fi`
   );
 }
-
