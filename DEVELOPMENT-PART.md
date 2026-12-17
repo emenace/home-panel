@@ -2,14 +2,14 @@
 
 **Project:** `home-panel`
 **Started:** 2026-12-17
-**Current Status:** Part 0 complete; ready for Part 1 (Telemetry Collectors & Health Evaluator).
+**Current Status:** Part 1 complete; ready for Part 2 (Ring Buffer, HTTP Server & Live SSE Stream).
 
 ## 1. Parts Overview
 
 | Part | Scope | Status | Verification Gate |
 |---|---|---|---|
-| **Part 0** | Environment setup & design direction lock | `Done` | `DESIGN.md` approved; `package.json`, `.env.example`, `.env`, skeleton created (`node -v` pending on host) |
-| **Part 1** | Telemetry collectors & health evaluator | `Pending` | `npm test` unit suite passes on fixtures + host |
+| **Part 0** | Environment setup & design direction lock | `Done` | `node -v` (`v26.15.0`), `npm -v` (`11.21.3`), `DESIGN.md` approved, skeleton created |
+| **Part 1** | Telemetry collectors & health evaluator | `Done` | `npm test` passed (`17/17`) + live host sample verified |
 | **Part 2** | Ring buffer, HTTP server & live SSE stream | `Pending` | `npm test` HTTP/SSE tests + `curl` checks pass |
 | **Part 3** | Dashboard shell, design tokens & real-time cards | `Pending` | Live cards update via SSE; light/dark + states work |
 | **Part 4** | Inline SVG graphs & phone click-to-expand | `Pending` | Desktop/tablet show graphs; phone collapses & expands |
@@ -22,7 +22,7 @@
 ### Part 0: Environment Setup & Design Direction Lock
 **Goal:** Confirm Node.js `>= 20` LTS runtime, confirm or adjust `DESIGN.md`, and initialize the package skeleton.
 
-- [ ] Verify `node -v` (`>= 20.0.0`) and `npm -v` on the target development/server host (pending on host: `node` is not installed in the current sandbox `PATH`).
+- [x] Verify `node -v` (`>= 20.0.0`) and `npm -v` on the target development/server host (verified via nvm: `node v26.15.0`, `npm 11.21.3`).
 - [x] Review and approve `DESIGN.md` (or provide a custom screenshot/link if using `antislop-pixel`) and change its `Status` from `Draft` to `Approved`.
 - [x] Create `package.json` (`"type": "module"`, `"engines": { "node": ">=20.0.0" }`, `start`, `dev`, `test` scripts), `.env.example`, and local gitignored `.env`.
 - [x] Create directory skeleton (`src/`, `src/collectors/`, `src/store/`, `src/server/`, `public/`, `public/css/`, `public/js/`, `test/`).
@@ -32,14 +32,14 @@
 ### Part 1: Telemetry Collectors & Health Evaluator
 **Goal:** Implement accurate, dependency-free Linux `/proc` and `/sys` collectors and deterministic threshold evaluation.
 
-- [ ] Implement `src/config.js` (env parsing, bounds clamping, threshold defaults).
-- [ ] Implement `src/collectors/cpu.js` (`/proc/stat` delta utilization + `os.loadavg()` + `os.cpus()` fallback).
-- [ ] Implement `src/collectors/memory.js` (`/proc/meminfo` + swap + `os` fallback).
-- [ ] Implement `src/collectors/disks.js` (`/proc/mounts` virtual-fs filtering, block-device deduplication, `fs.promises.statfs` totals).
-- [ ] Implement `src/collectors/network.js` (`/proc/net/dev` excluding `lo`, rate calculation, counter-wrap clamping).
-- [ ] Implement `src/collectors/temperature.js` (`/sys/class/thermal` + `/sys/class/hwmon`, sensor deduplication, primary selection, honest unavailable response).
-- [ ] Implement `src/collectors/health.js` and `src/collectors/index.js`.
-- [ ] Write unit tests in `test/` for every collector and health rule using realistic Linux fixtures.
+- [x] Implement `src/config.js` (env parsing, bounds clamping, threshold defaults).
+- [x] Implement `src/collectors/cpu.js` (`/proc/stat` delta utilization + `os.loadavg()` + `os.cpus()` fallback).
+- [x] Implement `src/collectors/memory.js` (`/proc/meminfo` + swap + `os` fallback).
+- [x] Implement `src/collectors/disks.js` (`/proc/mounts` virtual-fs filtering, block-device deduplication, `fs.promises.statfs` totals).
+- [x] Implement `src/collectors/network.js` (`/proc/net/dev` excluding `lo`, rate calculation, counter-wrap clamping).
+- [x] Implement `src/collectors/temperature.js` (`/sys/class/thermal` + `/sys/class/hwmon`, sensor deduplication, primary selection, honest unavailable response).
+- [x] Implement `src/collectors/health.js` and `src/collectors/index.js`.
+- [x] Write unit tests in `test/` for every collector and health rule using realistic Linux fixtures.
 
 **Done when:** `npm test` runs all collector and health unit tests with 0 failures, and a live sample prints cleanly from `src/collectors/index.js`.
 
@@ -100,6 +100,8 @@
 | 2026-12-17 | Planning | Done | Updated `DESIGN.md` to use Tailwind CSS color palette tokens (`slate`, `teal`, `amber`, `green`, `red`) and Apple-style squircle button radius (`--radius-button: 12px` + `corner-shape: squircle`), with all contrast pairings re-verified via `contrast-check.py`. |
 | 2026-12-17 | Planning | Done | Added `/login` screen, username/password authentication, 1-hour `HttpOnly` HMAC-signed session cookie (`hp_session`), and Sign out flow across `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `AGENTS.md`, and `DEVELOPMENT-PART.md`. |
 | 2026-12-17 | Part 0 | Done | Approved `DESIGN.md`, created `package.json`, `.env.example`, local gitignored `.env`, and `src`/`public`/`test` directory skeleton. Verified `package.json` JSON syntax and confirmed `.env` is ignored by git. Node.js runtime check remains pending on target host (`node` absent from sandbox `PATH`). |
+| 2026-12-17 | Part 0 | Verified | Located nvm Node.js (`v26.15.0`) and npm (`11.21.3`) and confirmed all Part 0 artifacts are in place. |
+| 2026-12-17 | Part 1 | Done | Implemented `src/config.js`, all 5 Linux `/proc` and `/sys` collectors (`cpu`, `memory`, `disks`, `network`, `temperature`), `src/collectors/health.js`, `src/collectors/index.js`, and 8 `node:test` suites (`17/17` passed). Verified live host sample output (`CPU 2.9%`, `RAM 18.3%`, `10` mounted disks, `tempAvailable: false` on WSL2). |
 
 ### Detailed Entries
 

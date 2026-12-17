@@ -13,4 +13,4 @@ Self-hosted Node.js dashboard for monitoring Linux server condition, health, and
 ## Prerequisites & Status
 
 - **Runtime:** Node.js `>= 20.0.0` LTS on a Linux target host.
-- **Status:** Part 0 complete; ready for Part 1 (Telemetry Collectors & Health Evaluator).
+- **Status:** Part 1 complete; ready for Part 2 (Ring Buffer, HTTP Server & Live SSE Stream).
