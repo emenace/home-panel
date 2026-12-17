@@ -183,3 +183,4 @@ export function renderTrafficGauge(usedBytes, quotaGb) {
     <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#525E59" font-size="11.5">${escapeSvgText(subText)}</text>
   </svg>`;
 }
+

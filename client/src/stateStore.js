@@ -96,3 +96,4 @@ export class TrafficStateStore {
     await fs.writeFile(this.filePath, JSON.stringify(this.state, null, 2), 'utf8');
   }
 }
+

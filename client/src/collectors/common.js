@@ -62,3 +62,4 @@ export function sumStorageBytes(disks) {
   }
   return total > 0 ? total : null;
 }
+

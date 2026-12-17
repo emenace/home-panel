@@ -50,6 +50,8 @@ export function parseCliArgs(argv) {
       flags.dataDir = argv[++i];
     } else if (arg === '--poll-ms' && argv[i + 1]) {
       flags.pollMs = argv[++i];
+    } else if (arg === '--port' && argv[i + 1]) {
+      flags.port = argv[++i];
     }
   }
   return flags;
@@ -76,6 +78,9 @@ export function loadConfig({ env = process.env, argv = [], baseDir = DEFAULT_CLI
     pollMs: parseIntBound(cli.pollMs ?? env.POLL_MS, 2000, 1000, 60000),
     processPollMs: parseIntBound(env.PROCESS_POLL_MS, 4000, 2000, 120000),
     slowPollMs: parseIntBound(env.SLOW_POLL_MS, 15000, 5000, 300000),
+    host: (env.HOST || '127.0.0.1').trim() || '127.0.0.1',
+    port: parseIntBound(cli.port ?? env.PORT, null, 1, 65535),
     dataDir
   };
 }
+

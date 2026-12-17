@@ -46,3 +46,4 @@ test('renderTrafficGauge handles quota percentage, missing quota, and byte forma
   assert.ok(noQuota.includes('250 GB used'));
   assert.ok(!noQuota.includes('NaN'));
 });
+

@@ -180,3 +180,4 @@ export function createWin32Collector() {
     readProcesses
   };
 }
+

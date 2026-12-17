@@ -123,3 +123,4 @@ test('Docker parser maps container states and resource percentages', () => {
   assert.equal(containers[0].memPct, 10);
   assert.equal(containers[1].state, 'shutdown');
 });
+

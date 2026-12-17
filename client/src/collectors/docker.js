@@ -118,3 +118,4 @@ export async function probeDocker(platform = os.platform()) {
     containers: []
   };
 }
+

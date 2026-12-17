@@ -1,3 +1,4 @@
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -21,13 +22,23 @@ const stateStore = new TrafficStateStore(config.dataDir);
 const transport = createTransport(config);
 const engine = await createCollectorEngine({ stateStore });
 
+const statusState = {
+  startedAt: Date.now(),
+  registered: false,
+  lastSyncAt: null,
+  lastError: null
+};
+
+let statusServer = null;
 let stopped = false;
-process.on('SIGINT', () => {
+
+function stopClient() {
   stopped = true;
-});
-process.on('SIGTERM', () => {
-  stopped = true;
-});
+  statusServer?.close();
+}
+
+process.on('SIGINT', stopClient);
+process.on('SIGTERM', stopClient);
 
 async function registerWithRetry() {
   const profile = await engine.collectProfile();
@@ -48,16 +59,43 @@ if (config.once) {
   process.exit(0);
 }
 
-let registered = false;
+if (!config.once && config.port) {
+  statusServer = http.createServer((req, res) => {
+    const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
+    if (req.method === 'GET' && (pathname === '/health' || pathname === '/status')) {
+      const body = JSON.stringify({
+        ok: true,
+        serverId: config.serverId || null,
+        dashboardUrl: config.dashboardUrl,
+        registered: statusState.registered,
+        lastSyncAt: statusState.lastSyncAt,
+        lastError: statusState.lastError,
+        uptimeSec: Math.floor((Date.now() - statusState.startedAt) / 1000)
+      });
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+      res.end(body);
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end('{"ok":false,"error":"Not found"}');
+  });
+  statusServer.listen(config.port, config.host, () => {
+    console.log(`[home-panel-client] status endpoint listening on http://${config.host}:${config.port}`);
+  });
+}
+
 let backoffMs = config.pollMs;
 let lastProcessAt = 0;
 let lastSlowAt = 0;
 
 while (!stopped) {
   try {
-    if (!registered) {
+    if (!statusState.registered) {
       await registerWithRetry();
-      registered = true;
+      statusState.registered = true;
       lastSlowAt = Date.now();
       await delay(250);
     }
@@ -71,8 +109,11 @@ while (!stopped) {
     const payload = await engine.collectTelemetry({ includeProcesses, includeSlow });
     const res = await transport.sendTelemetry(payload);
     await executeDryRunCommands(res.pendingCommands, { dataDir: config.dataDir, transport });
+    statusState.lastSyncAt = Date.now();
+    statusState.lastError = null;
     backoffMs = config.pollMs;
   } catch (err) {
+    statusState.lastError = err.message;
     console.error(`[home-panel-client] sync error: ${err.message}; retrying in ${backoffMs}ms`);
     await delay(backoffMs);
     backoffMs = Math.min(30000, backoffMs * 2);
@@ -82,4 +123,6 @@ while (!stopped) {
   await delay(config.pollMs);
 }
 
+statusServer?.close();
 console.log('[home-panel-client] stopped cleanly');
+

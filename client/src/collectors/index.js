@@ -106,3 +106,4 @@ export async function createCollectorEngine({ stateStore, platform = os.platform
     refreshSlow
   };
 }
+

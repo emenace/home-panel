@@ -35,3 +35,4 @@ test('filterAndSortProcesses filters by command, user, or PID and sorts numerica
   assert.equal(byPidQuery.length, 1);
   assert.equal(byPidQuery[0].user, 'postgres');
 });
+

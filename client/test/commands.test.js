@@ -35,3 +35,4 @@ test('executeDryRunCommands writes audit log and acks stop/restart without execu
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+

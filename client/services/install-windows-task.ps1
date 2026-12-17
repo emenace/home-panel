@@ -12,3 +12,4 @@ $Settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "home-panel background monitoring agent" -Force
 Start-ScheduledTask -TaskName $TaskName
 Write-Output "Scheduled task '$TaskName' registered and started."
+

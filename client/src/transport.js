@@ -33,3 +33,4 @@ export function createTransport(config, fetchImpl = globalThis.fetch) {
       postJson(`/api/agent/commands/${encodeURIComponent(commandId)}/ack`, body)
   };
 }
+

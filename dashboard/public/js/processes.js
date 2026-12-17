@@ -30,3 +30,4 @@ export function filterAndSortProcesses(items, { query = '', sortKey = 'cpuPct', 
 
   return filtered;
 }
+
