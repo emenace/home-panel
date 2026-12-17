@@ -16,6 +16,7 @@ import {
   parseVmStat
 } from '../src/collectors/darwin.js';
 import {
+  parseLhmHttpJson,
   parseWinDisksJson,
   parseWinNetStatsJson,
   parseWinProcessesJson,
@@ -117,6 +118,37 @@ test('Windows pure parsers decode PowerShell JSON for disks, net, thermal, and p
   );
   assert.equal(procs.items[0].command, 'node');
   assert.equal(procs.items[0].memPct, 10);
+
+  const lhmHttp = parseLhmHttpJson({
+    Text: 'Computer',
+    Children: [
+      {
+        Text: 'AMD Ryzen 5 5600',
+        ImageURL: 'images_icon/cpu.png',
+        Children: [
+          {
+            Text: 'Temperatures',
+            Children: [
+              { Text: 'Core (Tctl/Tdie)', Value: '52,5 °C' },
+              { Text: 'CPU Package', Value: '51.0 °C' }
+            ]
+          }
+        ]
+      },
+      {
+        Text: 'NVMe SSD',
+        Children: [
+          {
+            Text: 'Temperatures',
+            Children: [{ Text: 'Temperature', Value: '36.0 °C' }]
+          }
+        ]
+      }
+    ]
+  });
+  assert.equal(lhmHttp.tempC, 52.5);
+  assert.equal(lhmHttp.sensors.length, 2);
+  assert.equal(parseLhmHttpJson({ Text: 'Empty', Children: [] }), null);
 });
 
 test('Docker parser maps container states and resource percentages', () => {

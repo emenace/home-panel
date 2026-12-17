@@ -46,9 +46,54 @@ export function parseWinNetStatsJson(jsonText) {
 
 const CPU_LHM_RE = /cpu\s*package|tctl|tdie|core\s*(max|average)|cpu\s*core|cpu/i;
 const CPU_ACPI_RE = /cpu|proc|thrm|tz00|tz01/i;
+const CPU_NODE_RE = /intel|amd|ryzen|xeon|epyc|celeron|pentium|core\s*i\d|\bcpu\b/i;
 
 function isPlausibleCpuTemp(tempC) {
   return typeof tempC === 'number' && Number.isFinite(tempC) && tempC >= 20 && tempC <= 130;
+}
+
+export function parseLhmHttpJson(data) {
+  if (!data || typeof data !== 'object') return null;
+  const collected = [];
+
+  function walk(node, inCpuNode, inTempGroup) {
+    if (!node || typeof node !== 'object') return;
+    const text = String(node.Text || '');
+    const img = String(node.ImageURL || '');
+    const nextCpu = inCpuNode || img.includes('cpu.png') || CPU_NODE_RE.test(text);
+    const nextTemp = inTempGroup || /^temperatures$/i.test(text.trim());
+
+    if (nextTemp && typeof node.Value === 'string') {
+      const m = /(-?\d+(?:[.,]\d+)?)\s*(?:°\s*C|C)\b/i.exec(node.Value);
+      if (m) {
+        const tempC = Number(Number.parseFloat(m[1].replace(',', '.')).toFixed(1));
+        if (isPlausibleCpuTemp(tempC)) {
+          collected.push({ label: text || 'CPU Sensor', tempC, inCpuNode: nextCpu });
+        }
+      }
+    }
+
+    if (Array.isArray(node.Children)) {
+      for (const child of node.Children) {
+        walk(child, nextCpu, nextTemp);
+      }
+    }
+  }
+
+  walk(data, false, false);
+  const cpuSensors = collected.filter((s) => s.inCpuNode || CPU_LHM_RE.test(s.label));
+  if (cpuSensors.length === 0) return null;
+
+  const primary =
+    cpuSensors.find((s) => s.inCpuNode && CPU_LHM_RE.test(s.label)) ||
+    cpuSensors.find((s) => s.inCpuNode) ||
+    cpuSensors[0];
+
+  return {
+    tempC: primary.tempC,
+    tempReason: null,
+    sensors: cpuSensors.slice(0, 16).map(({ label, tempC }) => ({ label, tempC }))
+  };
 }
 
 export function parseWinThermalJson(jsonText) {
@@ -88,7 +133,7 @@ export function parseWinThermalJson(jsonText) {
   return {
     tempC: null,
     tempReason:
-      'No CPU temperature sensor available (run LibreHardwareMonitor or OpenHardwareMonitor on Windows for CPU DTS readings)',
+      'No CPU temperature sensor available (enable LibreHardwareMonitor Remote Web Server on port 8085)',
     sensors: []
   };
 }
@@ -165,6 +210,17 @@ export function createWin32Collector() {
   }
 
   async function readThermals() {
+    const lhmUrl = process.env.LHM_URL || 'http://127.0.0.1:8085/data.json';
+    try {
+      const res = await fetch(lhmUrl, { signal: AbortSignal.timeout(1500) });
+      if (res.ok) {
+        const parsed = parseLhmHttpJson(await res.json());
+        if (parsed) return parsed;
+      }
+    } catch {
+      // Fall back to WMI when LibreHardwareMonitor HTTP server is not enabled.
+    }
+
     try {
       const script = [
         '$s=@()',
@@ -177,7 +233,7 @@ export function createWin32Collector() {
         return {
           tempC: null,
           tempReason:
-            'No CPU temperature sensor available (run LibreHardwareMonitor or OpenHardwareMonitor on Windows for CPU DTS readings)',
+            'No CPU temperature sensor available (enable LibreHardwareMonitor Remote Web Server on port 8085)',
           sensors: []
         };
       }
@@ -185,7 +241,8 @@ export function createWin32Collector() {
     } catch {
       return {
         tempC: null,
-        tempReason: 'Windows CPU temperature sensors require LibreHardwareMonitor or elevated WMI access',
+        tempReason:
+          'Windows CPU temperature unavailable (enable LibreHardwareMonitor Remote Web Server on port 8085)',
         sensors: []
       };
     }
