@@ -1,7 +1,7 @@
 # Agent & Contributor Guide: home-panel
 
 **Project:** `home-panel` (Node.js server condition, health, and status monitoring dashboard)
-**Current Phase:** Part 1 complete; ready for Part 2 (Ring Buffer, HTTP Server & Live SSE Stream).
+**Current Phase:** v1 implemented and automated-verified (Parts 0 through 4 complete; Part 5 manual browser click-through pending client browser).
 
 ## 1. Mandatory Read Order
 

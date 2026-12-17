@@ -50,7 +50,7 @@ export function loadConfig(env = process.env, { dotEnvPath = '.env' } = {}) {
 
   return {
     host: (merged.HOST || '127.0.0.1').trim() || '127.0.0.1',
-    port: clampInt(merged.PORT, 3000, 1, 65535),
+    port: clampInt(merged.PORT, 3000, 0, 65535),
     pollIntervalMs: clampInt(merged.POLL_INTERVAL_MS, 2000, 1000, 60000),
     historySize: clampInt(merged.HISTORY_SIZE, 300, 10, 3600),
     maxSseClients: clampInt(merged.MAX_SSE_CLIENTS, 50, 1, 500),
