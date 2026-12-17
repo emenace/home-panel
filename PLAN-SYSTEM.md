@@ -11,7 +11,7 @@ This document defines every development part for `home-panel`, tracks task compl
 | **Part 2** | Cross-Platform Client App (`Linux`/`macOS`/`Windows`) | Complete (Auto-Verified) | `6/6` `node --test` + live E2E `--once` & dry-run ack | Auto-Verified (2026-12-17) |
 | **Part 3** | Dashboard UI Shell, Reference Overview & Dry-Run Controls | Complete (Auto-Verified) | `10/10` `node --test` + live UI/CSP/token audit | Auto-Verified (2026-12-17) |
 | **Part 4** | HTOP Processes, Storage & Sensors, Alerts & Settings UI | Complete (Auto-Verified) | `11/11` `node --test` + R-35 HTML/CSS/a11y delivery gate | Auto-Verified (2026-12-17) |
-| **Part 5** | PM2 Config, Client Service/SEA Packaging & E2E Sign-off | Pending | Full `dashboard/` + `client/` + PM2 live verification | Pending |
+| **Part 5** | PM2 Config, Client Service/SEA Packaging & E2E Sign-off | Complete (Auto-Verified) | `11/11` + `6/6` tests, live PM2 restart persistence & repo check | Auto-Verified (2026-12-17) |
 
 ---
 
@@ -144,7 +144,7 @@ This document defines every development part for `home-panel`, tracks task compl
 
 ## Part 5: PM2 Config, Cross-OS Client Service Packaging & End-to-End Sign-off
 
-**Status:** `Pending`
+**Status:** `Complete (Auto-Verified)`
 **Objective:** Finalize PM2 process management for `dashboard/`, background service templates and Node SEA packaging config for `client/`, and verify the complete two-app system end to end.
 
 ### Planned Deliverables
@@ -156,10 +156,10 @@ This document defines every development part for `home-panel`, tracks task compl
 - `client/sea-config.json` and packaging README instructions
 
 ### Task Checklist
-- [ ] Verify `pm2 start dashboard/ecosystem.config.cjs` runs cleanly, survives `pm2 reload`/`restart`, and preserves SQLite data.
-- [ ] Add and validate `client/services/` background templates for Linux (`systemd`), macOS (`launchd`), Windows (Task Scheduler), and PM2.
-- [ ] Configure `client/sea-config.json` and verify Node SEA build capability on the host Node `v26.15.0` runtime.
-- [ ] Run all `dashboard/` and `client/` automated tests after final edits and perform live end-to-end verification.
+- [x] Verify `pm2 start dashboard/ecosystem.config.cjs` runs cleanly, survives `pm2 reload`/`restart`, and preserves SQLite data.
+- [x] Add and validate `client/services/` background templates for Linux (`systemd`), macOS (`launchd`), Windows (Task Scheduler), and PM2.
+- [x] Configure `client/sea-config.json` and verify Node SEA build capability on the host Node `v26.15.0` runtime.
+- [x] Run all `dashboard/` and `client/` automated tests after final edits and perform live end-to-end verification.
 
 ### Automated System Verification Gate (Part 5)
 1. Start `dashboard/ecosystem.config.cjs` with `pm2`, verify health and reload persistence, then cleanly stop/delete the test PM2 process.
@@ -175,6 +175,7 @@ This document defines every development part for `home-panel`, tracks task compl
 - **2026-12-17 (Part 2):** Implemented cross-platform Node.js Client App (`client/package.json`, `.env.example`, `src/config.js`, `src/stateStore.js`, `src/commands.js`, `src/transport.js`, `src/index.js`, and `src/collectors/{common,linux,darwin,win32,docker,index}.js`) plus fixture tests (`test/{collectors,stateStore,commands}.test.js`). Verified `cd client && npm test` (`6/6` pass) and live E2E `--once` sync against `dashboard/` (`active`, `Ubuntu 26.04.1 LTS`, `4` cores, `2` disks, `77` `/proc` processes, dry-run `restart` acknowledged and written to `command-audit.log`).
 - **2026-12-17 (Part 3):** Implemented screenshot-matched Dashboard UI (`public/login.html`, `public/index.html`, `public/css/{tokens,styles}.css`, `public/js/{login,api,charts,render,app}.js`) and SVG chart tests (`test/charts.test.js`). Verified `cd dashboard && npm test` (`10/10` pass) plus live HTTP/CSP/token/anti-slop audit confirming all assets return `200`, strict CSP (`script-src 'self'`, `style-src 'self'`), zero inline scripts/styles, and zero em dashes.
 - **2026-12-17 (Part 4):** Implemented `public/js/processes.js`, `test/processes.test.js`, and completed `Processes <N>` HTOP view, `Storage & Sensors` tab, `Alerts` acknowledge view, and `Settings` persistence form in `render.js` + `app.js`. Verified `cd dashboard && npm test` (`11/11` pass) plus automated HTML/CSS/a11y/renderer delivery gate. Note: headless Chrome/Chromium binary is absent in this environment, so responsive breakpoints (`1119px`/`767px`), `44px` phone tap targets, `:focus-visible`, and `prefers-reduced-motion` were verified via CSS/DOM assertions rather than visual screenshots.
+- **2026-12-17 (Part 5):** Added `client/services/{home-panel-client.service, com.homepanel.client.plist, install-windows-task.ps1, ecosystem.config.cjs}`, `client/sea-config.json`, and updated `README.md`. Verified `dashboard/` (`11/11` pass) and `client/` (`6/6` pass) tests, live PM2 lifecycle (`pm2 start` -> `online`, `client --once` E2E telemetry & dry-run `restart` ack, `pm2 restart` SQLite persistence, clean `pm2 delete`), and repo-wide zero em-dash / link hygiene scan.
 
 ---
 
