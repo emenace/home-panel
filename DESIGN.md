@@ -144,8 +144,7 @@ input {
 1. **Phone (`< 640px`):**
    - Single-column stack, zero horizontal overflow (`min-width: 0` on all grid children).
    - Graphs are collapsed by default so the phone screen shows real-time values at high scan density.
-   - Each card renders a native `<button type="button" class="graph-toggle" aria-expanded="false" aria-controls="graph-<metric>">` with minimum `44px` height, full interactive width, clear label ("Show graph" / "Hide graph"), and visible `:hover` / `:active` states.
-   - Clicking or tapping expands that card's graph container inline; multiple cards can stay expanded independently.
+   - Each card renders a compact, borderless icon-only downward-arrow button (`<button type="button" class="graph-toggle" aria-expanded="false" aria-controls="graph-<metric>" aria-label="Show <metric> graph">`) in the card header (`44x44px` touch area), and tapping or clicking anywhere on the card body on phone viewports toggles its graph inline; multiple cards can stay expanded independently.
 2. **Tablet (`640px` to `1023px`):**
    - Two-column grid: Row 1 (`CPU`, `RAM`), Row 2 (`Network`, `Temperature`), Row 3 (`All Disks` spanning 2 columns).
    - All five graphs render inline automatically; `.graph-toggle` is hidden (`display: none`) and removed from focus flow.

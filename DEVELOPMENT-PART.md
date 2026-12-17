@@ -106,6 +106,7 @@
 | 2026-12-17 | Part 3 | Done | Implemented Tailwind CSS tokens (`tokens.css`), squircle buttons/inputs (`styles.css`), `theme-init.js`, `login.html`/`login.js`, `index.html`, `api.js`, `render.js`, and `app.js` for all 5 real-time cards and auth session handling. Live HTTP serving verified via `curl`; browser click-through scheduled in Part 4/5. |
 | 2026-12-17 | Part 4 | Done | Implemented `public/js/charts.js` (inline SVG time-series graphs, pointer/touch scrub readout, pure domain/polyline helpers) and `test/charts.test.js`, plus phone click-to-expand `<button>` toggles and responsive layouts in `index.html`, `styles.css`, `render.js`, and `app.js`. |
 | 2026-12-17 | Part 5 | Partial | Ran `npm test` (`25/25` passed), verified auth-gated `/js/charts.js`, CSP headers, all 5 HTML `data-graph-card` controls, and live `/api/stream` (`event: init` + `event: sample`) via `curl`, updated `README.md`, and ran markdown/code hygiene checks (`0` em dashes, `0` slop terms). Live browser click-through (`375px`/`768px`/`1280px`, `200%` zoom, keyboard) could not run because `chrome_devtools` MCP and local browser binaries are absent in this environment. |
+| 2026-12-17 | Part 4/UI | Updated | Simplified phone UI: replaced full-width `"Show graph"` buttons with borderless icon-only downward-arrow `.graph-toggle` buttons (`44x44px`) in each card header and enabled tapping/clicking anywhere on an available card to expand/collapse its graph on phone viewports. |
 
 ### Detailed Entries
 

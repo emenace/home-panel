@@ -46,10 +46,15 @@
     </div>
 
     <main id="dashboard-grid" class="metrics-grid" hidden>
-      <section class="card card-cpu" aria-labelledby="cpu-heading">
+      <section class="card card-cpu" data-card="cpu" aria-labelledby="cpu-heading">
         <div class="card-header">
           <h2 id="cpu-heading">CPU Usage</h2>
-          <span id="cpu-badge" class="status-badge" data-status="unavailable"></span>
+          <div class="card-header-right">
+            <span id="cpu-badge" class="status-badge" data-status="unavailable"></span>
+            <button type="button" class="graph-toggle" data-graph-card="cpu" aria-expanded="false" aria-controls="graph-cpu" aria-label="Show CPU usage graph">
+              <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
         <div class="metric-primary">
           <span id="cpu-value" class="metric-value">--</span>
@@ -59,17 +64,18 @@
           <span class="kv-item">Load (1m / 5m / 15m): <strong id="cpu-load" class="mono">--</strong></span>
           <span class="kv-item">Cores: <strong id="cpu-cores" class="mono">--</strong></span>
         </div>
-        <button type="button" class="btn graph-toggle" data-graph-card="cpu" aria-expanded="false" aria-controls="graph-cpu">
-          <span class="graph-toggle-label">Show graph</span>
-          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <div id="graph-cpu" class="graph-panel"></div>
       </section>
 
-      <section class="card card-ram" aria-labelledby="ram-heading">
+      <section class="card card-ram" data-card="ram" aria-labelledby="ram-heading">
         <div class="card-header">
           <h2 id="ram-heading">RAM Usage</h2>
-          <span id="ram-badge" class="status-badge" data-status="unavailable"></span>
+          <div class="card-header-right">
+            <span id="ram-badge" class="status-badge" data-status="unavailable"></span>
+            <button type="button" class="graph-toggle" data-graph-card="ram" aria-expanded="false" aria-controls="graph-ram" aria-label="Show RAM usage graph">
+              <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
         <div class="metric-primary">
           <span id="ram-value" class="metric-value">--</span>
@@ -79,54 +85,57 @@
           <span class="kv-item">Available: <strong id="ram-available" class="mono">--</strong></span>
           <span id="ram-swap-wrap" class="kv-item" hidden>Swap: <strong id="ram-swap" class="mono">--</strong></span>
         </div>
-        <button type="button" class="btn graph-toggle" data-graph-card="ram" aria-expanded="false" aria-controls="graph-ram">
-          <span class="graph-toggle-label">Show graph</span>
-          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <div id="graph-ram" class="graph-panel"></div>
       </section>
 
-      <section class="card card-network" aria-labelledby="net-heading">
+      <section class="card card-network" data-card="network" aria-labelledby="net-heading">
         <div class="card-header">
           <h2 id="net-heading">Network Traffic</h2>
-          <span id="net-badge" class="status-badge" data-status="unavailable"></span>
+          <div class="card-header-right">
+            <span id="net-badge" class="status-badge" data-status="unavailable"></span>
+            <button type="button" class="graph-toggle" data-graph-card="network" aria-expanded="false" aria-controls="graph-network" aria-label="Show Network traffic graph">
+              <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
         <div class="metric-primary">
           <span id="net-rx" class="metric-value">--</span>
           <span id="net-tx" class="metric-sub mono"></span>
         </div>
-        <button type="button" class="btn graph-toggle" data-graph-card="network" aria-expanded="false" aria-controls="graph-network">
-          <span class="graph-toggle-label">Show graph</span>
-          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <div id="graph-network" class="graph-panel"></div>
         <ul id="net-interfaces" class="sub-list"></ul>
       </section>
 
-      <section class="card card-temp" aria-labelledby="temp-heading">
+      <section class="card card-temp" data-card="temperature" aria-labelledby="temp-heading">
         <div class="card-header">
           <h2 id="temp-heading">Temperature</h2>
-          <span id="temp-badge" class="status-badge" data-status="unavailable"></span>
+          <div class="card-header-right">
+            <span id="temp-badge" class="status-badge" data-status="unavailable"></span>
+            <button type="button" class="graph-toggle" data-graph-card="temperature" aria-expanded="false" aria-controls="graph-temperature" aria-label="Show Temperature graph">
+              <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
         <div id="temp-live-wrap">
           <div class="metric-primary">
             <span id="temp-value" class="metric-value">--</span>
             <span id="temp-peak" class="metric-sub mono"></span>
           </div>
-          <button type="button" class="btn graph-toggle" data-graph-card="temperature" aria-expanded="false" aria-controls="graph-temperature">
-            <span class="graph-toggle-label">Show graph</span>
-            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
           <div id="graph-temperature" class="graph-panel"></div>
           <ul id="temp-sensors" class="sub-list"></ul>
         </div>
         <div id="temp-unavailable" class="unavailable-box" hidden></div>
       </section>
 
-      <section class="card card-disks" aria-labelledby="disks-heading">
+      <section class="card card-disks" data-card="disks" aria-labelledby="disks-heading">
         <div class="card-header">
           <h2 id="disks-heading">Disk Used (All Disks)</h2>
-          <span id="disks-badge" class="status-badge" data-status="unavailable"></span>
+          <div class="card-header-right">
+            <span id="disks-badge" class="status-badge" data-status="unavailable"></span>
+            <button type="button" class="graph-toggle" data-graph-card="disks" aria-expanded="false" aria-controls="graph-disks" aria-label="Show Disk usage graph">
+              <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </div>
         <div class="metric-primary">
           <span id="disks-value" class="metric-value">--</span>
@@ -135,10 +144,6 @@
         <div class="meter-track" aria-hidden="true">
           <div id="disks-aggregate-bar" class="meter-fill" data-status="healthy"></div>
         </div>
-        <button type="button" class="btn graph-toggle" data-graph-card="disks" aria-expanded="false" aria-controls="graph-disks">
-          <span class="graph-toggle-label">Show graph</span>
-          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <div class="disks-body">
           <ul id="disks-list" class="sub-list"></ul>
           <div id="graph-disks" class="graph-panel"></div>

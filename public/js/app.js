@@ -95,16 +95,30 @@ retryBtn.addEventListener('click', () => {
   stream.reconnect();
 });
 
+function toggleCardGraph(cardId) {
+  if (!cardId) return;
+  if (state.expandedCards.has(cardId)) {
+    state.expandedCards.delete(cardId);
+  } else {
+    state.expandedCards.add(cardId);
+  }
+  renderDashboard(state);
+}
+
 for (const btn of document.querySelectorAll('.graph-toggle')) {
-  btn.addEventListener('click', () => {
-    const cardId = btn.dataset.graphCard;
-    if (!cardId) return;
-    if (state.expandedCards.has(cardId)) {
-      state.expandedCards.delete(cardId);
-    } else {
-      state.expandedCards.add(cardId);
-    }
-    renderDashboard(state);
+  btn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleCardGraph(btn.dataset.graphCard);
+  });
+}
+
+for (const card of document.querySelectorAll('.card[data-card]')) {
+  card.addEventListener('click', (event) => {
+    if (!state.isPhoneViewport || card.dataset.expandable !== 'true') return;
+    // Keep chart touch scrubbing, interactive controls, and text selection usable inside cards.
+    if (event.target.closest('.graph-panel, button, a, input')) return;
+    if (window.getSelection?.().toString()) return;
+    toggleCardGraph(card.dataset.card);
   });
 }
 

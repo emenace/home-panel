@@ -310,6 +310,13 @@ h1 {
   gap: 10px;
 }
 
+.card-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 h2 {
   margin: 0;
   font-size: 1rem;
@@ -414,20 +421,47 @@ h2 {
 
 /* Phone click-to-expand toggle and inline SVG charts */
 .graph-toggle {
-  width: 100%;
-  justify-content: space-between;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -8px -8px -8px 0;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+}
+
+.graph-toggle:not(:disabled):hover {
   background: var(--surface-subtle);
-  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .graph-toggle .chevron {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
 }
 
 .graph-toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
+}
+
+@media (max-width: 639px) {
+  .card {
+    gap: 10px;
+  }
+
+  .card[data-expandable="true"] {
+    cursor: pointer;
+  }
+
+  .card[data-expandable="true"]:active {
+    border-color: var(--accent);
+  }
 }
 
 @media (min-width: 640px) {

@@ -86,22 +86,29 @@ function renderListPlaceholder(listEl, message) {
 }
 
 function renderCardGraph(cardId, state, chartConfig) {
+  const card = document.querySelector(`.card[data-card="${cardId}"]`);
   const toggleBtn = document.querySelector(`.graph-toggle[data-graph-card="${cardId}"]`);
   const panel = document.getElementById(`graph-${cardId}`);
   if (!panel) return;
 
   if (chartConfig.unavailable) {
+    if (card) card.dataset.expandable = 'false';
     if (toggleBtn) toggleBtn.hidden = true;
     panel.hidden = true;
     return;
   }
 
   const expanded = state.expandedCards.has(cardId);
+  if (card) {
+    card.dataset.expandable = state.isPhoneViewport ? 'true' : 'false';
+  }
   if (toggleBtn) {
     toggleBtn.hidden = false;
     toggleBtn.setAttribute('aria-expanded', String(expanded));
-    const label = toggleBtn.querySelector('.graph-toggle-label');
-    if (label) label.textContent = expanded ? 'Hide graph' : 'Show graph';
+    toggleBtn.setAttribute(
+      'aria-label',
+      `${expanded ? 'Hide' : 'Show'} ${chartConfig.shortName} graph`
+    );
   }
 
   const showGraph = !state.isPhoneViewport || expanded;
@@ -314,6 +321,7 @@ export function renderDashboard(state) {
     `Last updated ${new Date(latest.timestamp).toLocaleTimeString()}`;
 
   renderCardGraph('cpu', state, {
+    shortName: 'CPU usage',
     title: 'CPU usage (%) over the last 10 minutes',
     fixedMax: 100,
     series: [
@@ -327,6 +335,7 @@ export function renderDashboard(state) {
   });
 
   renderCardGraph('ram', state, {
+    shortName: 'RAM usage',
     title: 'Memory usage (%) over the last 10 minutes',
     fixedMax: 100,
     series: [
@@ -340,6 +349,7 @@ export function renderDashboard(state) {
   });
 
   renderCardGraph('network', state, {
+    shortName: 'Network traffic',
     title: 'Network RX and TX throughput over the last 10 minutes',
     floorMax: 1024,
     series: [
@@ -359,6 +369,7 @@ export function renderDashboard(state) {
   });
 
   renderCardGraph('temperature', state, {
+    shortName: 'Temperature',
     unavailable: !latest.temperature.available,
     title: 'Primary temperature (C) over the last 10 minutes',
     floorMax: 100,
@@ -373,6 +384,7 @@ export function renderDashboard(state) {
   });
 
   renderCardGraph('disks', state, {
+    shortName: 'Disk usage',
     title: 'Aggregate disk usage (%) over the last 10 minutes',
     fixedMax: 100,
     series: [
