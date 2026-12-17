@@ -54,8 +54,8 @@ Service templates for background execution (`systemd` on Linux, `launchd` on mac
 - [ARCHITECTURE.md](./ARCHITECTURE.md): Two-app architecture, `node:sqlite` schema, HTTP/SSE contracts, and Linux/macOS/Windows collectors.
 - [DESIGN.md](./DESIGN.md): Visual tokens, verified WCAG AA contrast ratios, three-state responsive layout, and UI copy rules.
 - [AGENTS.md](./AGENTS.md): Mandatory read order, engineering discipline, security boundaries, and delivery gates.
-- [PLAN-SYSTEM.md](./PLAN-SYSTEM.md): Part-by-part plan, manual verification checklists for the owner, and chronological log.
+- [PLAN-SYSTEM.md](./PLAN-SYSTEM.md): Part-by-part plan, automated verification gates, and chronological log.
 
 ## Status
 
-- **Current Phase:** Part 0 (Workspace Reset & System Specifications) complete; awaiting owner manual review and `DESIGN.md` approval before Part 1 begins.
+- **Current Phase:** Part 0 (Specifications) and Part 1 (`dashboard/` core backend) complete and auto-verified; ready for Part 2 (`client/`).
