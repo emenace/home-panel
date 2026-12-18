@@ -6,6 +6,7 @@
   <title>home-panel - Manage your home server in your own panel</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/theme-init.js"></script>
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -140,10 +141,12 @@
             <span id="sse-dot" class="sse-dot" aria-hidden="true"></span>
             <span id="sse-label">Live</span>
           </span>
-          <button id="server-settings-btn" class="btn btn-subtle btn-icon" type="button" aria-label="Server settings" title="Server settings">
+          <button id="server-settings-btn" class="btn btn-subtle" type="button">
+            Server Settings
+          </button>
+          <button id="theme-toggle-btn" class="btn btn-subtle btn-icon" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Toggle dark/light mode">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M13.4 9.7A5.6 5.6 0 0 1 6.3 2.6a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
             </svg>
           </button>
         </div>

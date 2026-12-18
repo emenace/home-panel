@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS servers (
   agent_version TEXT,
   uptime_sec INTEGER,
   last_seen_at INTEGER,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -112,6 +113,15 @@ export function openDatabase(dbPath) {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA_SQL);
+
+  // Backfill sort_order on existing databases created before draggable server ordering.
+  const serverCols = db.prepare('PRAGMA table_info(servers)').all();
+  if (!serverCols.some((c) => c.name === 'sort_order')) {
+    db.exec('ALTER TABLE servers ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;');
+    const existingRows = db.prepare('SELECT id FROM servers ORDER BY created_at ASC').all();
+    const updateOrder = db.prepare('UPDATE servers SET sort_order = ? WHERE id = ?');
+    existingRows.forEach((row, idx) => updateOrder.run(idx, row.id));
+  }
 
   const seedStmt = db.prepare(
     'INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)'

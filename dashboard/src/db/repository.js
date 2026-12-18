@@ -31,6 +31,7 @@ function mapServerRow(row) {
     agentVersion: row.agent_version,
     uptimeSec: row.uptime_sec,
     lastSeenAt: row.last_seen_at,
+    sortOrder: row.sort_order ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -105,13 +106,18 @@ export function createRepository(db) {
         p.total_count AS process_count
       FROM servers s
       LEFT JOIN process_snapshots p ON p.server_id = s.id
-      ORDER BY s.created_at ASC
+      ORDER BY s.sort_order ASC, s.created_at ASC
     `),
     getServerById: db.prepare('SELECT * FROM servers WHERE id = ?'),
     getServerByTokenHash: db.prepare('SELECT * FROM servers WHERE token_hash = ?'),
     insertServer: db.prepare(`
-      INSERT INTO servers (id, name, token_hash, status, traffic_quota_gb, created_at, updated_at)
-      VALUES (?, ?, ?, 'pending', ?, ?, ?)
+      INSERT INTO servers (id, name, token_hash, status, traffic_quota_gb, sort_order, created_at, updated_at)
+      VALUES (?, ?, ?, 'pending', ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM servers), ?, ?)
+    `),
+    updateServerOrder: db.prepare(`
+      UPDATE servers
+      SET sort_order = ?, updated_at = ?
+      WHERE id = ?
     `),
     updateServerMeta: db.prepare(`
       UPDATE servers
@@ -170,6 +176,13 @@ export function createRepository(db) {
       SELECT * FROM telemetry_samples
       WHERE server_id = ? AND ts >= ?
       ORDER BY ts ASC, id ASC
+    `),
+    getChartHistory: db.prepare(`
+      SELECT ts, cpu_pct, ram_used_bytes, ram_total_bytes, rx_bps, tx_bps
+      FROM telemetry_samples
+      WHERE server_id = ?
+      ORDER BY ts DESC, id DESC
+      LIMIT ?
     `),
     pruneTelemetry: db.prepare('DELETE FROM telemetry_samples WHERE ts < ?'),
 
@@ -337,6 +350,36 @@ export function createRepository(db) {
       return result.changes > 0;
     },
 
+    reorderServers(orderedIds, now = Date.now()) {
+      const current = stmts.listServers.all().map((row) => row.id);
+      const currentSet = new Set(current);
+      const seen = new Set();
+      const nextOrder = [];
+      for (const id of orderedIds) {
+        if (currentSet.has(id) && !seen.has(id)) {
+          seen.add(id);
+          nextOrder.push(id);
+        }
+      }
+      for (const id of current) {
+        if (!seen.has(id)) {
+          nextOrder.push(id);
+        }
+      }
+
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        nextOrder.forEach((id, idx) => {
+          stmts.updateServerOrder.run(idx, now, id);
+        });
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+      return this.listServers();
+    },
+
     registerAgentProfile(id, profile, now = Date.now()) {
       stmts.registerAgentProfile.run(
         profile.osName ?? null,
@@ -405,6 +448,20 @@ export function createRepository(db) {
     getTelemetryHistory(serverId, windowSec = 600, now = Date.now()) {
       const since = now - windowSec * 1000;
       return stmts.getTelemetryHistory.all(serverId, since).map(mapSampleRow);
+    },
+
+    getChartHistory(serverId, limit = 60) {
+      return stmts.getChartHistory
+        .all(serverId, limit)
+        .reverse()
+        .map((row) => ({
+          ts: row.ts,
+          cpuPct: row.cpu_pct,
+          ramUsedBytes: row.ram_used_bytes,
+          ramTotalBytes: row.ram_total_bytes,
+          rxBps: row.rx_bps,
+          txBps: row.tx_bps
+        }));
     },
 
     pruneTelemetry(cutoffMs) {

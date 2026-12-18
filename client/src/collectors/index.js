@@ -58,10 +58,15 @@ export async function createCollectorEngine({ stateStore, platform = os.platform
       adapter.readNetCounters()
     ]);
 
-    const elapsedSec = lastNetAt ? Math.max(0.1, (now - lastNetAt) / 1000) : 1;
-    lastNetAt = now;
-
-    const traffic = await stateStore.recordCounters(netCounters.rxBytes, netCounters.txBytes, now);
+    let traffic;
+    let elapsedSec = 1;
+    if (netCounters) {
+      elapsedSec = lastNetAt ? Math.max(0.1, (now - lastNetAt) / 1000) : 1;
+      lastNetAt = now;
+      traffic = await stateStore.recordCounters(netCounters.rxBytes, netCounters.txBytes, now);
+    } else {
+      traffic = await stateStore.recordCounters(null, null, now);
+    }
     const rxBps = Number(((traffic.rxDelta * 8) / elapsedSec).toFixed(0));
     const txBps = Number(((traffic.txDelta * 8) / elapsedSec).toFixed(0));
 

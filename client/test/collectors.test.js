@@ -91,6 +91,7 @@ test('Windows pure parsers decode PowerShell JSON for disks, net, thermal, and p
 
   const net = parseWinNetStatsJson(JSON.stringify([{ ReceivedBytes: 100, SentBytes: 200 }, { ReceivedBytes: 50, SentBytes: 25 }]));
   assert.deepEqual(net, { rxBytes: 150, txBytes: 225 });
+  assert.equal(parseWinNetStatsJson('[]'), null);
 
   const therm = parseWinThermalJson(JSON.stringify({ InstanceName: 'ACPI\\TZ00', CurrentTemperature: 3182 }));
   assert.equal(therm.tempC, 45.1);

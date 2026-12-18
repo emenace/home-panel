@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { openDatabase, DEFAULT_SETTINGS } from '../src/db/database.js';
 import { createRepository } from '../src/db/repository.js';
@@ -148,5 +152,85 @@ test('repository manages server lifecycle, telemetry, processes, commands, and c
   assert.equal(repo.getServerById('srv-1'), null);
   assert.equal(repo.getProcessSnapshot('srv-1'), null);
   db.close();
+});
+
+test('repository assigns incremental sort_order and reorders servers atomically', () => {
+  const db = openDatabase(':memory:');
+  const repo = createRepository(db);
+  const now = 1_700_000_000_000;
+
+  repo.createServer({ id: 'srv-a', name: 'alpha', tokenHash: hashAgentToken('a'), now });
+  repo.createServer({ id: 'srv-b', name: 'beta', tokenHash: hashAgentToken('b'), now: now + 10 });
+  repo.createServer({ id: 'srv-c', name: 'gamma', tokenHash: hashAgentToken('c'), now: now + 20 });
+
+  assert.deepEqual(
+    repo.listServers().map((s) => [s.id, s.sortOrder]),
+    [
+      ['srv-a', 0],
+      ['srv-b', 1],
+      ['srv-c', 2]
+    ]
+  );
+
+  // Unknown IDs are ignored and omitted existing servers stay at the tail.
+  const reordered = repo.reorderServers(['srv-c', 'missing-id', 'srv-a'], now + 30);
+  assert.deepEqual(
+    reordered.map((s) => [s.id, s.sortOrder]),
+    [
+      ['srv-c', 0],
+      ['srv-a', 1],
+      ['srv-b', 2]
+    ]
+  );
+  assert.deepEqual(
+    repo.listServers().map((s) => s.id),
+    ['srv-c', 'srv-a', 'srv-b']
+  );
+  db.close();
+});
+
+test('openDatabase migrates legacy servers table by backfilling sort_order', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-db-mig-'));
+  const dbFile = path.join(tmpDir, 'legacy.db');
+  try {
+    const legacyDb = new DatabaseSync(dbFile);
+    legacyDb.exec(`
+      CREATE TABLE servers (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        traffic_quota_gb REAL,
+        os_name TEXT,
+        arch TEXT,
+        cpu_model TEXT,
+        cpu_cores INTEGER,
+        ram_total_bytes INTEGER,
+        storage_total_bytes INTEGER,
+        primary_ip TEXT,
+        agent_version TEXT,
+        uptime_sec INTEGER,
+        last_seen_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      INSERT INTO servers (id, name, token_hash, created_at, updated_at)
+      VALUES ('s2', 'second', 'h2', 2000, 2000), ('s1', 'first', 'h1', 1000, 1000);
+    `);
+    legacyDb.close();
+
+    const db = openDatabase(dbFile);
+    const repo = createRepository(db);
+    assert.deepEqual(
+      repo.listServers().map((s) => [s.id, s.sortOrder]),
+      [
+        ['s1', 0],
+        ['s2', 1]
+      ]
+    );
+    db.close();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 

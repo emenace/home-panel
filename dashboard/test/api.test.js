@@ -238,6 +238,50 @@ test('full API flow: health, auth cookie, server CRUD, agent telemetry, dry-run 
       headers: { Cookie: cookie }
     });
     assert.equal(delRes.status, 200);
+
+    // 9. Reorder servers endpoint validation and persistence
+    const first = await (
+      await fetch(`${env.baseUrl}/api/servers`, {
+        method: 'POST',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'node-one' })
+      })
+    ).json();
+    const second = await (
+      await fetch(`${env.baseUrl}/api/servers`, {
+        method: 'POST',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'node-two' })
+      })
+    ).json();
+
+    const badReorder = await fetch(`${env.baseUrl}/api/servers/reorder`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds: [] })
+    });
+    assert.equal(badReorder.status, 400);
+
+    const reorderRes = await fetch(`${env.baseUrl}/api/servers/reorder`, {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds: [second.server.id, first.server.id] })
+    });
+    assert.equal(reorderRes.status, 200);
+    const reorderBody = await reorderRes.json();
+    assert.equal(reorderBody.ok, true);
+    assert.deepEqual(
+      reorderBody.servers.map((s) => s.id),
+      [second.server.id, first.server.id]
+    );
+
+    const listAfterReorder = await (
+      await fetch(`${env.baseUrl}/api/servers`, { headers: { Cookie: cookie } })
+    ).json();
+    assert.deepEqual(
+      listAfterReorder.servers.map((s) => s.id),
+      [second.server.id, first.server.id]
+    );
   } finally {
     await env.close();
   }

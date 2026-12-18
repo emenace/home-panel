@@ -36,16 +36,26 @@ export function renderServerList(servers, selectedId) {
   const active = servers.filter((s) => s.status === 'active');
   const shutdown = servers.filter((s) => s.status !== 'active');
 
-  const renderGroup = (items) =>
+  const renderGroup = (items, group) =>
     items
       .map((s) => {
         const selected = s.id === selectedId;
         const ipText = s.primaryIp || (s.status === 'pending' ? 'Pending agent setup' : 'IP unavailable');
-        return `<li>
+        return `<li class="server-list-item" draggable="true" data-server-id="${escapeHtml(s.id)}" data-server-group="${group}" title="Drag or press Alt+Up/Alt+Down to reorder">
           <button type="button" class="server-row ${selected ? 'server-row--selected' : ''}" data-select-server="${escapeHtml(s.id)}" aria-current="${selected ? 'true' : 'false'}">
-            <span class="server-row-main">
-              <div class="server-row-name">${escapeHtml(s.name)}</div>
-              <div class="server-row-ip">${escapeHtml(ipText)}</div>
+            <span class="server-row-left">
+              <svg class="server-grip" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2.5" cy="2.5" r="1.1"></circle>
+                <circle cx="7.5" cy="2.5" r="1.1"></circle>
+                <circle cx="2.5" cy="7" r="1.1"></circle>
+                <circle cx="7.5" cy="7" r="1.1"></circle>
+                <circle cx="2.5" cy="11.5" r="1.1"></circle>
+                <circle cx="7.5" cy="11.5" r="1.1"></circle>
+              </svg>
+              <span class="server-row-main">
+                <span class="server-row-name">${escapeHtml(s.name)}</span>
+                <span class="server-row-ip">${escapeHtml(ipText)}</span>
+              </span>
             </span>
             <span class="server-spec-pill">${escapeHtml(formatSpecPill(s))}</span>
           </button>
@@ -56,8 +66,8 @@ export function renderServerList(servers, selectedId) {
   return {
     activeCount: active.length,
     shutdownCount: shutdown.length,
-    activeHtml: renderGroup(active),
-    shutdownHtml: renderGroup(shutdown)
+    activeHtml: renderGroup(active, 'active'),
+    shutdownHtml: renderGroup(shutdown, 'shutdown')
   };
 }
 
@@ -99,15 +109,15 @@ function renderDockerSection(docker, dockerFilter) {
                   <div>
                     <div class="mini-bar-label">CPU: <span class="mono-num">${cpu.toFixed(1)}%</span></div>
                     <svg class="mini-bar-svg" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
-                      <rect width="100" height="3" fill="#E6E8E7"/>
-                      <rect width="${cpu}" height="3" fill="#111614"/>
+                      <rect width="100" height="3" fill="var(--track-bg)"/>
+                      <rect width="${cpu}" height="3" fill="var(--ink-primary)"/>
                     </svg>
                   </div>
                   <div>
                     <div class="mini-bar-label">RAM: <span class="mono-num">${mem.toFixed(1)}%</span></div>
                     <svg class="mini-bar-svg" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
-                      <rect width="100" height="3" fill="#E6E8E7"/>
-                      <rect width="${mem}" height="3" fill="#111614"/>
+                      <rect width="100" height="3" fill="var(--track-bg)"/>
+                      <rect width="${mem}" height="3" fill="var(--ink-primary)"/>
                     </svg>
                   </div>
                 </div>
@@ -125,7 +135,7 @@ function renderDockerSection(docker, dockerFilter) {
         ${filterBtn('shutdown', 'Shutdown')}
       </div>
     </div>
-    ${itemsHtml}
+    <div data-slot="docker-slot">${itemsHtml}</div>
   </section>`;
 }
 
@@ -137,19 +147,8 @@ export function renderEmptyServersState() {
   </section>`;
 }
 
-export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
+function buildOverviewComputed(detail) {
   const { server, latest, history = [], commands = [], settings = {} } = detail;
-
-  if (server.status === 'pending' && !latest) {
-    return `<section class="empty-workspace">
-      <h2>Waiting for agent connection: ${escapeHtml(server.name)}</h2>
-      <p>No telemetry has arrived from this server yet. Start the client agent with the token created for this server ID: <code class="mono-num">${escapeHtml(server.id)}</code>.</p>
-      <div class="info-actions">
-        <button type="button" class="btn btn-outline" data-action="open-server-settings">Server Settings / Rotate Token</button>
-      </div>
-    </section>`;
-  }
-
   const ramTotal = latest?.ramTotalBytes ?? server.ramTotalBytes ?? null;
   const ramUsed = latest?.ramUsedBytes ?? null;
   const ramHeader =
@@ -159,9 +158,7 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
 
   const hasTemp = typeof latest?.tempC === 'number' && Number.isFinite(latest.tempC);
   const tempDisplay = hasTemp ? `${latest.tempC.toFixed(1)} C` : '-';
-  const tempTitle = hasTemp
-    ? ''
-    : ` title="${escapeHtml(latest?.tempReason || 'Temperature unavailable')}"`;
+  const tempTitleText = hasTemp ? '' : latest?.tempReason || 'Temperature unavailable';
 
   const quotaGb = server.trafficQuotaGb ?? settings.default_traffic_quota_gb ?? null;
   const monthBytes =
@@ -186,6 +183,36 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
     ? `<p class="panel-meta">Last command: <span class="mono-num">${escapeHtml(lastCmd.action.toUpperCase())}</span> (${escapeHtml(lastCmd.mode)}, ${escapeHtml(lastCmd.status)})</p>`
     : '';
 
+  return {
+    ramHeader,
+    tempDisplay,
+    tempTitleText,
+    quotaGb,
+    monthBytes,
+    cpuSvg,
+    ramSvg,
+    bandwidthSvg: renderBandwidthChart(history),
+    trafficSvg: renderTrafficGauge(monthBytes, quotaGb),
+    cmdNote
+  };
+}
+
+export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
+  const { server, latest } = detail;
+
+  if (server.status === 'pending' && !latest) {
+    return `<section class="empty-workspace">
+      <h2>Waiting for agent connection: ${escapeHtml(server.name)}</h2>
+      <p>No telemetry has arrived from this server yet. Start the client agent with the token created for this server ID: <code class="mono-num">${escapeHtml(server.id)}</code>.</p>
+      <div class="info-actions">
+        <button type="button" class="btn btn-outline" data-action="open-server-settings">Server Settings / Rotate Token</button>
+      </div>
+    </section>`;
+  }
+
+  const c = buildOverviewComputed(detail);
+  const tempTitle = c.tempTitleText ? ` title="${escapeHtml(c.tempTitleText)}"` : '';
+
   const offlineBanner =
     server.status === 'shutdown'
       ? `<div class="notice-banner notice-banner--warn">
@@ -194,12 +221,12 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
       : '';
 
   return `${offlineBanner}
-    <div class="overview-top">
+    <div class="overview-top" data-overview-server="${escapeHtml(server.id)}">
       <section class="info-panel" aria-label="Server profile">
         <div>
           <div class="panel-header">
             <h2 class="panel-title">Info</h2>
-            <span class="panel-meta">${escapeHtml(server.status)}</span>
+            <span class="panel-meta" data-slot="server-status">${escapeHtml(server.status)}</span>
           </div>
           <dl class="info-dl">
             <dt>OS</dt>
@@ -213,11 +240,11 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
             <dt>IP</dt>
             <dd class="mono-num">${escapeHtml(server.primaryIp || 'Unavailable')}</dd>
             <dt>Temp</dt>
-            <dd${tempTitle}>${escapeHtml(tempDisplay)}</dd>
+            <dd data-slot="temp-val"${tempTitle}>${escapeHtml(c.tempDisplay)}</dd>
             <dt>Uptime</dt>
-            <dd class="mono-num">${escapeHtml(formatUptime(server.uptimeSec))}</dd>
+            <dd class="mono-num" data-slot="uptime-val">${escapeHtml(formatUptime(server.uptimeSec))}</dd>
           </dl>
-          ${cmdNote}
+          <div data-slot="cmd-note">${c.cmdNote}</div>
         </div>
         <div class="info-actions">
           <button type="button" class="btn btn-subtle" data-power-action="stop">STOP</button>
@@ -231,15 +258,15 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
           <div class="panel-header">
             <h2 class="panel-title">CPU usage</h2>
           </div>
-          <div class="chart-box">${cpuSvg}</div>
+          <div class="chart-box" data-slot="cpu-chart">${c.cpuSvg}</div>
         </section>
 
         <section class="spark-panel" aria-label="RAM usage">
           <div class="panel-header">
             <h2 class="panel-title">RAM usage</h2>
-            <span class="panel-meta mono-num">${escapeHtml(ramHeader)}</span>
+            <span class="panel-meta mono-num" data-slot="ram-header">${escapeHtml(c.ramHeader)}</span>
           </div>
-          <div class="chart-box">${ramSvg}</div>
+          <div class="chart-box" data-slot="ram-chart">${c.ramSvg}</div>
         </section>
       </div>
     </div>
@@ -249,19 +276,69 @@ export function renderOverview(detail, { dockerFilter = 'all' } = {}) {
         <div class="panel-header">
           <h2 class="panel-title">Bandwidth</h2>
         </div>
-        <div class="chart-box">${renderBandwidthChart(history)}</div>
+        <div class="chart-box" data-slot="bw-chart">${c.bandwidthSvg}</div>
       </section>
 
       <section class="traffic-panel" aria-label="Traffic usage">
         <div class="panel-header">
           <h2 class="panel-title">Traffic usage</h2>
-          <span class="panel-meta">${escapeHtml(latest?.monthKey || 'Current month')}</span>
+          <span class="panel-meta" data-slot="month-key">${escapeHtml(latest?.monthKey || 'Current month')}</span>
         </div>
-        <div class="traffic-gauge-wrap">${renderTrafficGauge(monthBytes, quotaGb)}</div>
+        <div class="traffic-gauge-wrap" data-slot="traffic-gauge">${c.trafficSvg}</div>
       </section>
     </div>
 
     ${renderDockerSection(latest?.docker, dockerFilter)}`;
+}
+
+export function patchOverviewLive(container, detail, { dockerFilter = 'all' } = {}) {
+  const root = container.querySelector('[data-overview-server]');
+  if (!root || root.dataset.overviewServer !== detail.server.id) return false;
+  if (detail.server.status === 'shutdown') return false;
+
+  const c = buildOverviewComputed(detail);
+  const setSlotText = (name, value) => {
+    const el = container.querySelector(`[data-slot="${name}"]`);
+    if (el) el.textContent = value;
+  };
+  const setSlotHtml = (name, html) => {
+    const el = container.querySelector(`[data-slot="${name}"]`);
+    if (el) el.innerHTML = html;
+  };
+
+  setSlotText('server-status', detail.server.status);
+  setSlotText('uptime-val', formatUptime(detail.server.uptimeSec));
+  setSlotText('ram-header', c.ramHeader);
+  setSlotText('month-key', detail.latest?.monthKey || 'Current month');
+
+  const tempEl = container.querySelector('[data-slot="temp-val"]');
+  if (tempEl) {
+    tempEl.textContent = c.tempDisplay;
+    if (c.tempTitleText) {
+      tempEl.setAttribute('title', c.tempTitleText);
+    } else {
+      tempEl.removeAttribute('title');
+    }
+  }
+
+  setSlotHtml('cpu-chart', c.cpuSvg);
+  setSlotHtml('ram-chart', c.ramSvg);
+  setSlotHtml('bw-chart', c.bandwidthSvg);
+  setSlotHtml('traffic-gauge', c.trafficSvg);
+  setSlotHtml('cmd-note', c.cmdNote);
+
+  const dockerWrapper = container.querySelector('[data-slot="docker-slot"]');
+  if (dockerWrapper && detail.latest?.docker?.available) {
+    // Only refresh container bars when Docker is active to avoid wiping filter buttons.
+    const tmp = document.createElement('div');
+    tmp.innerHTML = renderDockerSection(detail.latest.docker, dockerFilter);
+    const nextInner = tmp.querySelector('[data-slot="docker-slot"]');
+    if (nextInner) {
+      dockerWrapper.innerHTML = nextInner.innerHTML;
+    }
+  }
+
+  return true;
 }
 
 export function renderProcessesView(detail, snapshot, { query = '', sortKey = 'cpuPct', sortDir = 'desc', paused = false } = {}) {
@@ -393,7 +470,7 @@ export function renderStorageView(detail) {
                     <td>
                       <div class="mini-bar-label mono-num">${pct.toFixed(1)}%</div>
                       <svg class="mini-bar-svg" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
-                        <rect width="100" height="4" fill="#E6E8E7"/>
+                        <rect width="100" height="4" fill="var(--track-bg)"/>
                         <rect width="${pct}" height="4" fill="${fill}"/>
                       </svg>
                     </td>

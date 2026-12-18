@@ -273,13 +273,13 @@ select:disabled {
 .form-feedback--error {
   color: var(--status-danger);
   border-color: var(--status-danger);
-  background: #FEF2F2;
+  background: var(--banner-err-bg);
 }
 
 .form-feedback--ok {
   color: var(--status-ok);
   border-color: var(--status-ok);
-  background: #F0F7F5;
+  background: var(--banner-ok-bg);
 }
 
 /* Three-Pane Desktop App Shell */
@@ -291,6 +291,10 @@ select:disabled {
 }
 
 .mobile-topbar {
+  display: none;
+}
+
+.mobile-menu-trigger {
   display: none;
 }
 
@@ -543,6 +547,22 @@ select:disabled {
   padding: 0;
 }
 
+.server-list-item {
+  position: relative;
+}
+
+.server-list-item--dragging {
+  opacity: 0.48;
+}
+
+.server-list-item--drop-before .server-row {
+  box-shadow: inset 0 2px 0 0 var(--pine-chart);
+}
+
+.server-list-item--drop-after .server-row {
+  box-shadow: inset 0 -2px 0 0 var(--pine-chart);
+}
+
 .server-row {
   width: 100%;
   border: 0;
@@ -557,6 +577,31 @@ select:disabled {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   transition: background-color 120ms ease;
+}
+
+.server-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.server-grip {
+  flex-shrink: 0;
+  color: var(--ink-tertiary);
+  opacity: 0.5;
+  cursor: grab;
+  transition: opacity 120ms ease;
+}
+
+.server-row:hover .server-grip,
+.server-row:focus-visible .server-grip {
+  opacity: 0.9;
+}
+
+.server-row--selected .server-grip {
+  color: var(--pine-muted);
+  opacity: 0.75;
 }
 
 .server-row:hover {
@@ -577,6 +622,7 @@ select:disabled {
 }
 
 .server-row-name {
+  display: block;
   font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -585,6 +631,7 @@ select:disabled {
 }
 
 .server-row-ip {
+  display: block;
   margin-top: 3px;
   font-size: 12px;
   color: var(--ink-secondary);
@@ -693,6 +740,7 @@ select:disabled {
 }
 
 .workspace-tools {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -740,17 +788,17 @@ select:disabled {
 }
 
 .notice-banner--warn {
-  background: #FFFBEB;
+  background: var(--banner-warn-bg);
   color: var(--status-warn);
 }
 
 .notice-banner--ok {
-  background: #F0F7F5;
+  background: var(--banner-ok-bg);
   color: var(--status-ok);
 }
 
 .notice-banner--error {
-  background: #FEF2F2;
+  background: var(--banner-err-bg);
   color: var(--status-danger);
 }
 
@@ -833,7 +881,7 @@ select:disabled {
   min-width: 0;
 }
 
-.spark-panel + .spark-panel {
+.spark-panel+.spark-panel {
   border-top: 1px solid var(--border-hairline);
 }
 
@@ -1474,6 +1522,7 @@ select:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

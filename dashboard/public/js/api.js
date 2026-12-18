@@ -29,6 +29,11 @@ export const api = {
     }),
   deleteServer: (id) =>
     requestJson(`/api/servers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reorderServers: (orderedIds) =>
+    requestJson('/api/servers/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ orderedIds })
+    }),
   getProcesses: (id) =>
     requestJson(`/api/servers/${encodeURIComponent(id)}/processes`),
   sendCommand: (id, action) =>

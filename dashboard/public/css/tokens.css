@@ -45,6 +45,9 @@
   --status-danger: #B91C1C;
   --badge-alert-bg: #C92A2A;
   --badge-alert-fg: #FFFFFF;
+  --banner-ok-bg: #F0F7F5;
+  --banner-warn-bg: #FFFBEB;
+  --banner-err-bg: #FEF2F2;
 
   /* Radii */
   --radius-none: 0px;
@@ -55,5 +58,43 @@
   /* Typography */
   --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --rail-bg: #080908;
+  --rail-surface-hover: #141816;
+  --rail-divider: #1E2421;
+
+  --pine-deep: #1A463C;
+  --pine-hover: #21574B;
+  --pine-pill-bg: #102D26;
+  --pine-pill-fg: #D7E5E0;
+  --pine-muted: #C8DDD6;
+  --pine-chart: #6CD9A0;
+  --pine-line: #6CD9A0;
+  --pine-area-fill: rgba(108, 217, 160, 0.12);
+  --pine-upload: #93B5A8;
+  --pine-upload-fill: rgba(147, 181, 168, 0.12);
+
+  --list-bg: #111513;
+  --list-hover: #1A211E;
+  --canvas-bg: #151A18;
+  --surface-subtle: #202825;
+  --surface-subtle-hover: #2A3531;
+  --pill-bg: #222B27;
+  --pill-fg: #C5D3CD;
+  --track-bg: #2A3430;
+
+  --ink-primary: #F1F5F3;
+  --ink-secondary: #A6B5AF;
+  --border-hairline: #26302C;
+  --border-control: #7A8C85;
+
+  --status-ok: #6CD9A0;
+  --status-warn: #FBBF24;
+  --status-danger: #F87171;
+  --banner-ok-bg: #142921;
+  --banner-warn-bg: #292112;
+  --banner-err-bg: #2B1618;
 }
 

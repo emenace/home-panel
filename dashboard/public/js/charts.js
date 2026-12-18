@@ -1,3 +1,17 @@
+export const MAX_CHART_POINTS = 60;
+
+export function compactChartPoint(sample) {
+  if (!sample || typeof sample !== 'object') return null;
+  return {
+    ts: sample.ts ?? null,
+    cpuPct: sample.cpuPct ?? null,
+    ramUsedBytes: sample.ramUsedBytes ?? null,
+    ramTotalBytes: sample.ramTotalBytes ?? null,
+    rxBps: sample.rxBps ?? null,
+    txBps: sample.txBps ?? null
+  };
+}
+
 export function escapeSvgText(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -40,6 +54,7 @@ function buildSteppedPaths(values, width, height, minVal, maxVal) {
 
 export function renderSteppedChart(samples, { valueSelector, label = 'Metric', emptyText = 'Waiting for telemetry samples.' }) {
   const values = (samples || [])
+    .slice(-MAX_CHART_POINTS)
     .map(valueSelector)
     .filter((v) => typeof v === 'number' && Number.isFinite(v));
 
@@ -59,12 +74,12 @@ export function renderSteppedChart(samples, { valueSelector, label = 'Metric', e
   const minText = `${minVal}%`;
 
   return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeSvgText(label)}: current ${escapeSvgText(curText)}, baseline ${escapeSvgText(minText)}">
-    <line x1="0" y1="22" x2="${plotWidth}" y2="22" stroke="#E6E8E7" stroke-dasharray="3 3" stroke-width="1"/>
-    <line x1="0" y1="${height - 12}" x2="${plotWidth}" y2="${height - 12}" stroke="#E6E8E7" stroke-dasharray="3 3" stroke-width="1"/>
-    <path d="${areaPath}" fill="rgba(14, 82, 69, 0.08)"/>
-    <path d="${linePath}" fill="none" stroke="#225246" stroke-width="1.5" stroke-linejoin="miter"/>
-    <text x="${width - 2}" y="25" text-anchor="end" fill="#111614" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curText)}</text>
-    <text x="${width - 2}" y="${height - 8}" text-anchor="end" fill="#525E59" font-family="ui-monospace, monospace" font-size="11">${escapeSvgText(minText)}</text>
+    <line x1="0" y1="22" x2="${plotWidth}" y2="22" stroke="var(--border-hairline)" stroke-dasharray="3 3" stroke-width="1"/>
+    <line x1="0" y1="${height - 12}" x2="${plotWidth}" y2="${height - 12}" stroke="var(--border-hairline)" stroke-dasharray="3 3" stroke-width="1"/>
+    <path d="${areaPath}" fill="var(--pine-area-fill)"/>
+    <path d="${linePath}" fill="none" stroke="var(--pine-line)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <text x="${width - 2}" y="25" text-anchor="end" fill="var(--ink-primary)" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curText)}</text>
+    <text x="${width - 2}" y="${height - 8}" text-anchor="end" fill="var(--ink-secondary)" font-family="ui-monospace, monospace" font-size="11">${escapeSvgText(minText)}</text>
   </svg>`;
 }
 
@@ -77,9 +92,9 @@ export function formatBitrate(bps) {
 }
 
 export function renderBandwidthChart(samples) {
-  const valid = (samples || []).filter(
-    (s) => typeof s.rxBps === 'number' || typeof s.txBps === 'number'
-  );
+  const valid = (samples || [])
+    .slice(-MAX_CHART_POINTS)
+    .filter((s) => typeof s.rxBps === 'number' || typeof s.txBps === 'number');
   if (valid.length === 0) {
     return '<div class="chart-empty">Waiting for network interface samples.</div>';
   }
@@ -118,15 +133,15 @@ export function renderBandwidthChart(samples) {
   const curTx = formatBitrate(txVals[txVals.length - 1]);
 
   return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Bandwidth download ${escapeSvgText(curRx)} and upload ${escapeSvgText(curTx)}">
-    <text x="0" y="14" fill="#525E59" font-size="11">download</text>
-    <text x="0" y="${height - 4}" fill="#525E59" font-size="11">upload</text>
-    <line x1="0" y1="${midY}" x2="${plotWidth}" y2="${midY}" stroke="#E6E8E7" stroke-width="1"/>
-    <path d="${rxArea}" fill="rgba(14, 82, 69, 0.08)"/>
-    <path d="${rxLine}" fill="none" stroke="#225246" stroke-width="1.35"/>
-    <path d="${txArea}" fill="rgba(72, 104, 96, 0.08)"/>
-    <path d="${txLine}" fill="none" stroke="#486860" stroke-width="1.35"/>
-    <text x="${width - 2}" y="${midY - 12}" text-anchor="end" fill="#111614" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curRx)}</text>
-    <text x="${width - 2}" y="${midY + 22}" text-anchor="end" fill="#111614" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curTx)}</text>
+    <text x="0" y="14" fill="var(--ink-secondary)" font-size="11">download</text>
+    <text x="0" y="${height - 4}" fill="var(--ink-secondary)" font-size="11">upload</text>
+    <line x1="0" y1="${midY}" x2="${plotWidth}" y2="${midY}" stroke="var(--border-hairline)" stroke-width="1"/>
+    <path d="${rxArea}" fill="var(--pine-area-fill)"/>
+    <path d="${rxLine}" fill="none" stroke="var(--pine-line)" stroke-width="1.35"/>
+    <path d="${txArea}" fill="var(--pine-upload-fill)"/>
+    <path d="${txLine}" fill="none" stroke="var(--pine-upload)" stroke-width="1.35"/>
+    <text x="${width - 2}" y="${midY - 12}" text-anchor="end" fill="var(--ink-primary)" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curRx)}</text>
+    <text x="${width - 2}" y="${midY + 22}" text-anchor="end" fill="var(--ink-primary)" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600">${escapeSvgText(curTx)}</text>
   </svg>`;
 }
 
@@ -169,18 +184,17 @@ export function renderTrafficGauge(usedBytes, quotaGb) {
     : `${formatBytesCompact(usedBytes)} used`;
 
   return `<svg class="chart-svg" width="160" height="150" viewBox="0 0 160 150" role="img" aria-label="Traffic usage ${escapeSvgText(centerMain)}, ${escapeSvgText(subText)}">
-    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#E6E8E7" stroke-width="7"
+    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="var(--track-bg)" stroke-width="7"
       stroke-dasharray="${arcSpan.toFixed(2)} ${fullCircumference.toFixed(2)}"
       stroke-linecap="round" transform="rotate(135 ${cx} ${cy})"/>
     ${
       pct !== null && activeLen > 0
-        ? `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#0E5245" stroke-width="7"
+        ? `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="var(--pine-chart)" stroke-width="7"
             stroke-dasharray="${activeLen.toFixed(2)} ${fullCircumference.toFixed(2)}"
             stroke-linecap="round" transform="rotate(135 ${cx} ${cy})"/>`
         : ''
     }
-    <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#111614" font-family="ui-monospace, monospace" font-size="22" font-weight="700">${escapeSvgText(centerMain)}</text>
-    <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#525E59" font-size="11.5">${escapeSvgText(subText)}</text>
+    <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="var(--ink-primary)" font-family="ui-monospace, monospace" font-size="22" font-weight="700">${escapeSvgText(centerMain)}</text>
+    <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="var(--ink-secondary)" font-size="11.5">${escapeSvgText(subText)}</text>
   </svg>`;
 }
-

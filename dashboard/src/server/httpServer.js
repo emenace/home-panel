@@ -117,7 +117,8 @@ export function createDashboardServer({ config, repo, sse }) {
         pathname === '/login' ||
         pathname === '/login.html' ||
         pathname.startsWith('/css/') ||
-        pathname === '/js/login.js';
+        pathname === '/js/login.js' ||
+        pathname === '/js/theme-init.js';
 
       if (!session && !isPublicStatic) {
         res.writeHead(302, { ...SECURITY_HEADERS, Location: '/login' });

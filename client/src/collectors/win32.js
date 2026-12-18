@@ -35,13 +35,20 @@ export function parseWinNetStatsJson(jsonText) {
   const rows = toArray(JSON.parse(jsonText));
   let rxBytes = 0;
   let txBytes = 0;
+  let found = 0;
   for (const row of rows) {
     const rx = Number(row.ReceivedBytes);
     const tx = Number(row.SentBytes);
-    if (Number.isFinite(rx)) rxBytes += rx;
-    if (Number.isFinite(tx)) txBytes += tx;
+    if (Number.isFinite(rx)) {
+      rxBytes += rx;
+      found += 1;
+    }
+    if (Number.isFinite(tx)) {
+      txBytes += tx;
+      found += 1;
+    }
   }
-  return { rxBytes, txBytes };
+  return found > 0 ? { rxBytes, txBytes } : null;
 }
 
 const CPU_LHM_RE = /cpu\s*package|tctl|tdie|core\s*(max|average)|cpu\s*core|cpu/i;
@@ -159,11 +166,11 @@ export function parseWinProcessesJson(jsonText, ramTotalBytes = os.totalmem()) {
   return { totalCount: items.length, runningCount: items.length, items: items.slice(0, 150) };
 }
 
-async function runPowerShell(script) {
+async function runPowerShell(script, timeoutMs = 15000) {
   const { stdout } = await execFileAsync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],
-    { timeout: 5000, maxBuffer: 2 * 1024 * 1024 }
+    { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024 }
   );
   return stdout.trim();
 }
@@ -192,9 +199,9 @@ export function createWin32Collector() {
       const out = await runPowerShell(
         'Get-NetAdapterStatistics | Select-Object ReceivedBytes,SentBytes | ConvertTo-Json -Compress'
       );
-      return out ? parseWinNetStatsJson(out) : { rxBytes: 0, txBytes: 0 };
+      return out ? parseWinNetStatsJson(out) : null;
     } catch {
-      return { rxBytes: 0, txBytes: 0 };
+      return null;
     }
   }
 

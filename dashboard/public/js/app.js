@@ -1,6 +1,8 @@
 import { api, connectSse } from './api.js';
+import { compactChartPoint, MAX_CHART_POINTS } from './charts.js';
 import { buildClientInstallCommand } from './setupCommands.js';
 import {
+  patchOverviewLive,
   renderAlertsView,
   renderEmptyServersState,
   renderOverview,
@@ -10,6 +12,17 @@ import {
   renderStorageView
 } from './render.js';
 
+const SUN_SVG =
+  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+  '<circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4"/>' +
+  '</svg>';
+
+const MOON_SVG =
+  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+  '<path d="M13.4 9.7A5.6 5.6 0 0 1 6.3 2.6a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
+  '</svg>';
+
 const state = {
   username: 'Operator',
   view: 'servers',
@@ -18,6 +31,9 @@ const state = {
   setupOs: 'linux',
   lastCreatedServer: null,
   copyToastTimer: null,
+  lastSidebarSig: '',
+  livePatchFrame: null,
+  lastProcessFetchAt: 0,
   servers: [],
   selectedServerId: null,
   selectedDetail: null,
@@ -58,11 +74,13 @@ const els = {
   shutdownEmpty: document.getElementById('shutdown-servers-empty'),
   addServerBtn: document.getElementById('add-server-btn'),
   topbar: document.getElementById('workspace-topbar'),
+  serverTabs: document.getElementById('server-tabs'),
   tabOverview: document.getElementById('tab-overview'),
   tabProcesses: document.getElementById('tab-processes'),
   tabProcessesCount: document.getElementById('tab-processes-count'),
   tabStorage: document.getElementById('tab-storage'),
   serverSettingsBtn: document.getElementById('server-settings-btn'),
+  themeToggleBtn: document.getElementById('theme-toggle-btn'),
   sseDot: document.getElementById('sse-dot'),
   sseLabel: document.getElementById('sse-label'),
   notice: document.getElementById('global-notice'),
@@ -176,9 +194,25 @@ function updateRailNav() {
   }
 }
 
+function updateThemeUi() {
+  if (!els.themeToggleBtn) return;
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  els.themeToggleBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+  els.themeToggleBtn.setAttribute(
+    'aria-label',
+    isDark ? 'Switch to light mode' : 'Switch to dark mode'
+  );
+  els.themeToggleBtn.setAttribute(
+    'title',
+    isDark ? 'Switch to light mode' : 'Switch to dark mode'
+  );
+  els.themeToggleBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+}
+
 function updateTabsUi() {
   const showServerBar = state.view === 'servers' && Boolean(state.selectedServerId);
-  els.topbar.classList.toggle('hidden', !showServerBar);
+  els.serverTabs.classList.toggle('hidden', !showServerBar);
+  els.serverSettingsBtn.classList.toggle('hidden', !showServerBar);
 
   const tabs = [
     [els.tabOverview, 'overview'],
@@ -199,6 +233,14 @@ function updateTabsUi() {
 }
 
 function renderServerSidebar() {
+  const sig =
+    `${state.selectedServerId || ''}|` +
+    state.servers
+      .map((s) => `${s.id}:${s.name}:${s.status}:${s.primaryIp || ''}:${s.cpuCores || 0}:${s.ramTotalBytes || 0}`)
+      .join(';');
+  if (sig === state.lastSidebarSig) return;
+  state.lastSidebarSig = sig;
+
   const { activeCount, shutdownCount, activeHtml, shutdownHtml } = renderServerList(
     state.servers,
     state.selectedServerId
@@ -209,6 +251,78 @@ function renderServerSidebar() {
   els.shutdownList.innerHTML = shutdownHtml;
   els.activeEmpty.classList.toggle('hidden', activeCount > 0);
   els.shutdownEmpty.classList.toggle('hidden', shutdownCount > 0);
+}
+
+async function persistServerOrder(nextServers, prevServers, focusServerId = null) {
+  state.servers = nextServers;
+  state.lastSidebarSig = '';
+  renderServerSidebar();
+  if (focusServerId) {
+    const btn = els.serverPane.querySelector(`[data-select-server="${CSS.escape(focusServerId)}"]`);
+    if (btn) btn.focus();
+  }
+
+  try {
+    const res = await api.reorderServers(nextServers.map((s) => s.id));
+    if (Array.isArray(res.servers)) {
+      state.servers = res.servers;
+      state.lastSidebarSig = '';
+      renderServerSidebar();
+      if (focusServerId) {
+        const btn = els.serverPane.querySelector(`[data-select-server="${CSS.escape(focusServerId)}"]`);
+        if (btn) btn.focus();
+      }
+    }
+    showCopyToast('Server order saved');
+  } catch (err) {
+    state.servers = prevServers;
+    state.lastSidebarSig = '';
+    renderServerSidebar();
+    showCopyToast(err.message || 'Failed to save server order');
+  }
+}
+
+function reorderRelative(dragId, targetId, placeAfter) {
+  if (!dragId || !targetId || dragId === targetId) return null;
+  const fromIdx = state.servers.findIndex((s) => s.id === dragId);
+  if (fromIdx === -1) return null;
+  const dragged = state.servers[fromIdx];
+  const rest = state.servers.filter((s) => s.id !== dragId);
+  const targetIdx = rest.findIndex((s) => s.id === targetId);
+  if (targetIdx === -1) return null;
+
+  const insertIdx = placeAfter ? targetIdx + 1 : targetIdx;
+  const next = [...rest.slice(0, insertIdx), dragged, ...rest.slice(insertIdx)];
+  const unchanged = next.every((s, idx) => s.id === state.servers[idx].id);
+  return unchanged ? null : next;
+}
+
+function moveServerByKey(serverId, direction) {
+  const target = state.servers.find((s) => s.id === serverId);
+  if (!target) return null;
+  const isActive = target.status === 'active';
+  const groupItems = state.servers.filter((s) => (s.status === 'active') === isActive);
+  const idx = groupItems.findIndex((s) => s.id === serverId);
+  const neighbor = groupItems[idx + direction];
+  if (!neighbor) return null;
+  return reorderRelative(serverId, neighbor.id, direction > 0);
+}
+
+function scheduleLivePatch() {
+  if (state.livePatchFrame !== null) return;
+  state.livePatchFrame = requestAnimationFrame(() => {
+    state.livePatchFrame = null;
+    updateTabsUi();
+    if (!state.selectedDetail || state.view !== 'servers') return;
+    if (state.tab === 'overview') {
+      const patched = patchOverviewLive(els.content, state.selectedDetail, {
+        dockerFilter: state.dockerFilter
+      });
+      if (!patched) renderWorkspace();
+    } else if (state.tab === 'storage') {
+      renderWorkspace();
+    }
+  });
 }
 
 function renderWorkspace() {
@@ -303,19 +417,28 @@ async function loadSettings() {
 }
 
 async function selectServer(serverId) {
+  const switching = state.selectedServerId !== serverId;
   state.selectedServerId = serverId;
   state.view = 'servers';
-  state.processSnapshot = null;
+  if (switching) {
+    state.selectedDetail = null;
+    state.processSnapshot = null;
+  }
   renderServerSidebar();
   renderWorkspace();
   try {
-    state.selectedDetail = await api.getServerDetail(serverId);
+    const detail = await api.getServerDetail(serverId);
+    if (state.selectedServerId !== serverId) return;
+    detail.history = (detail.history || []).slice(-MAX_CHART_POINTS).map(compactChartPoint);
+    state.selectedDetail = detail;
     if (state.tab === 'processes') {
       await loadProcesses(serverId);
     }
     renderWorkspace();
   } catch (err) {
-    showNotice(`Failed to load server telemetry: ${err.message}`, 'error');
+    if (state.selectedServerId === serverId) {
+      showNotice(`Failed to load server telemetry: ${err.message}`, 'error');
+    }
   }
 }
 
@@ -420,6 +543,16 @@ function bindEvents() {
   els.railAddBtn.addEventListener('click', (e) => openAddServerModal(e.currentTarget));
   els.addServerBtn.addEventListener('click', (e) => openAddServerModal(e.currentTarget));
   els.serverSettingsBtn.addEventListener('click', (e) => openServerSettingsModal(e.currentTarget));
+  els.themeToggleBtn?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('hp_theme', next);
+    } catch {
+      // Ignore storage errors in restricted browser contexts.
+    }
+    updateThemeUi();
+  });
 
   els.logoutBtn.addEventListener('click', async () => {
     await api.logout().catch(() => {});
@@ -441,6 +574,94 @@ function bindEvents() {
     if (!btn) return;
     closeDrawers();
     selectServer(btn.dataset.selectServer);
+  });
+
+  let dragServer = null;
+  const clearDragMarkers = () => {
+    els.serverPane
+      .querySelectorAll('.server-list-item--dragging, .server-list-item--drop-before, .server-list-item--drop-after')
+      .forEach((el) => {
+        el.classList.remove(
+          'server-list-item--dragging',
+          'server-list-item--drop-before',
+          'server-list-item--drop-after'
+        );
+      });
+  };
+
+  els.serverPane.addEventListener('dragstart', (e) => {
+    const item = e.target.closest('.server-list-item[data-server-id]');
+    if (!item) return;
+    dragServer = { id: item.dataset.serverId, group: item.dataset.serverGroup };
+    item.classList.add('server-list-item--dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragServer.id);
+    }
+  });
+
+  els.serverPane.addEventListener('dragover', (e) => {
+    if (!dragServer) return;
+    const item = e.target.closest('.server-list-item[data-server-id]');
+    if (!item || item.dataset.serverGroup !== dragServer.group || item.dataset.serverId === dragServer.id) {
+      return;
+    }
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const rect = item.getBoundingClientRect();
+    const placeAfter = e.clientY - rect.top > rect.height / 2;
+    els.serverPane
+      .querySelectorAll('.server-list-item--drop-before, .server-list-item--drop-after')
+      .forEach((el) => {
+        if (el !== item) {
+          el.classList.remove('server-list-item--drop-before', 'server-list-item--drop-after');
+        }
+      });
+    item.classList.toggle('server-list-item--drop-before', !placeAfter);
+    item.classList.toggle('server-list-item--drop-after', placeAfter);
+  });
+
+  els.serverPane.addEventListener('dragleave', (e) => {
+    const item = e.target.closest('.server-list-item[data-server-id]');
+    if (!item || (e.relatedTarget && item.contains(e.relatedTarget))) return;
+    item.classList.remove('server-list-item--drop-before', 'server-list-item--drop-after');
+  });
+
+  els.serverPane.addEventListener('drop', (e) => {
+    if (!dragServer) return;
+    const item = e.target.closest('.server-list-item[data-server-id]');
+    if (!item || item.dataset.serverGroup !== dragServer.group || item.dataset.serverId === dragServer.id) {
+      return;
+    }
+    e.preventDefault();
+    const rect = item.getBoundingClientRect();
+    const placeAfter = e.clientY - rect.top > rect.height / 2;
+    const prevServers = state.servers.slice();
+    const nextServers = reorderRelative(dragServer.id, item.dataset.serverId, placeAfter);
+    dragServer = null;
+    clearDragMarkers();
+    if (nextServers) {
+      persistServerOrder(nextServers, prevServers);
+    }
+  });
+
+  els.serverPane.addEventListener('dragend', () => {
+    dragServer = null;
+    clearDragMarkers();
+  });
+
+  els.serverPane.addEventListener('keydown', (e) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const btn = e.target.closest('[data-select-server]');
+    if (!btn) return;
+    e.preventDefault();
+    const direction = e.key === 'ArrowUp' ? -1 : 1;
+    const serverId = btn.dataset.selectServer;
+    const prevServers = state.servers.slice();
+    const nextServers = moveServerByKey(serverId, direction);
+    if (nextServers) {
+      persistServerOrder(nextServers, prevServers, serverId);
+    }
   });
 
   els.content.addEventListener('input', (e) => {
@@ -682,6 +903,7 @@ function bindEvents() {
 }
 
 async function init() {
+  updateThemeUi();
   bindEvents();
   try {
     const me = await api.getMe();
@@ -718,15 +940,25 @@ async function init() {
           };
         }
         if (state.selectedDetail && state.selectedServerId === payload.serverId) {
+          const compact = compactChartPoint(payload.sample);
+          const nextHistory = (state.selectedDetail.history || []).slice(-(MAX_CHART_POINTS - 1));
+          if (compact) nextHistory.push(compact);
           state.selectedDetail.server = payload.server;
           state.selectedDetail.latest = payload.sample;
-          state.selectedDetail.history = [...(state.selectedDetail.history || []), payload.sample].slice(-300);
+          state.selectedDetail.history = nextHistory;
           if (payload.processSummary) {
             state.selectedDetail.processSummary = payload.processSummary;
           }
           if (state.view === 'servers' && (state.tab === 'overview' || state.tab === 'storage')) {
-            renderWorkspace();
-          } else if (state.view === 'servers' && state.tab === 'processes' && !state.processesPaused && payload.processSummary) {
+            scheduleLivePatch();
+          } else if (
+            state.view === 'servers' &&
+            state.tab === 'processes' &&
+            !state.processesPaused &&
+            payload.processSummary &&
+            Date.now() - state.lastProcessFetchAt >= 4000
+          ) {
+            state.lastProcessFetchAt = Date.now();
             await loadProcesses(payload.serverId);
           }
         }

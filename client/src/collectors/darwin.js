@@ -107,7 +107,7 @@ export function createDarwinCollector() {
       const { stdout } = await execFileAsync('netstat', ['-ibn'], { timeout: 3000 });
       return parseNetstatIbn(stdout);
     } catch {
-      return { rxBytes: 0, txBytes: 0 };
+      return null;
     }
   }
 

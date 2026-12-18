@@ -102,6 +102,24 @@ export async function handleApiRoutes({
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/servers/reorder') {
+    const body = await readJson(req);
+    const orderedIds = body?.orderedIds;
+    if (
+      !Array.isArray(orderedIds) ||
+      orderedIds.length === 0 ||
+      orderedIds.length > 500 ||
+      orderedIds.some((id) => typeof id !== 'string' || !id.trim())
+    ) {
+      sendJson(res, 400, { error: 'orderedIds must be a non-empty array of server IDs' });
+      return true;
+    }
+
+    const servers = repo.reorderServers(orderedIds.map((id) => id.trim()));
+    sendJson(res, 200, { ok: true, servers });
+    return true;
+  }
+
   const serverDetailMatch = /^\/api\/servers\/([^/]+)$/.exec(pathname);
   if (serverDetailMatch) {
     const serverId = decodeURIComponent(serverDetailMatch[1]);
@@ -112,12 +130,11 @@ export async function handleApiRoutes({
         sendJson(res, 404, { ok: false, error: 'Server not found' });
         return true;
       }
-      const rawWindow = Number.parseInt(url.searchParams.get('windowSec') || '600', 10);
-      const windowSec =
-        Number.isInteger(rawWindow) && rawWindow >= 60 && rawWindow <= 86400 ? rawWindow : 600;
+      const rawLimit = Number.parseInt(url.searchParams.get('limit') || '60', 10);
+      const limit = Number.isInteger(rawLimit) && rawLimit >= 10 && rawLimit <= 120 ? rawLimit : 60;
 
       const latest = repo.getLatestTelemetry(serverId);
-      const history = repo.getTelemetryHistory(serverId, windowSec);
+      const history = repo.getChartHistory(serverId, limit);
       const processes = repo.getProcessSnapshot(serverId);
       const commands = repo.listRecentCommands(serverId, 15);
       const settings = repo.getSettings();

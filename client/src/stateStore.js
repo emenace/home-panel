@@ -48,23 +48,41 @@ export class TrafficStateStore {
       await this.load(now);
     }
 
+    const hasRx = typeof rawRx === 'number' && Number.isFinite(rawRx) && rawRx >= 0;
+    const hasTx = typeof rawTx === 'number' && Number.isFinite(rawTx) && rawTx >= 0;
+
     const monthKey = getMonthKey(now);
     if (this.state.monthKey !== monthKey) {
       this.state = {
         monthKey,
         rxMonthBytes: 0,
         txMonthBytes: 0,
-        lastRawRx: rawRx,
-        lastRawTx: rawTx
+        lastRawRx: hasRx ? rawRx : null,
+        lastRawTx: hasTx ? rawTx : null
       };
       await this.save();
       return { rxDelta: 0, txDelta: 0, ...this.state };
     }
 
+    // Ignore all-zero reads after non-zero traffic (e.g. failed NIC query fallback).
+    if (
+      rawRx === 0 &&
+      rawTx === 0 &&
+      ((this.state.lastRawRx ?? 0) > 0 || (this.state.lastRawTx ?? 0) > 0)
+    ) {
+      return {
+        rxDelta: 0,
+        txDelta: 0,
+        monthKey: this.state.monthKey,
+        rxMonthBytes: this.state.rxMonthBytes,
+        txMonthBytes: this.state.txMonthBytes
+      };
+    }
+
     let rxDelta = 0;
     let txDelta = 0;
 
-    if (typeof rawRx === 'number' && Number.isFinite(rawRx) && rawRx >= 0) {
+    if (hasRx) {
       if (this.state.lastRawRx !== null) {
         // If counter wrapped or reboot reset to 0, count only the new bytes since 0.
         rxDelta = rawRx >= this.state.lastRawRx ? rawRx - this.state.lastRawRx : rawRx;
@@ -73,7 +91,7 @@ export class TrafficStateStore {
       this.state.rxMonthBytes += rxDelta;
     }
 
-    if (typeof rawTx === 'number' && Number.isFinite(rawTx) && rawTx >= 0) {
+    if (hasTx) {
       if (this.state.lastRawTx !== null) {
         txDelta = rawTx >= this.state.lastRawTx ? rawTx - this.state.lastRawTx : rawTx;
       }
