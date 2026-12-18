@@ -282,6 +282,53 @@ test('full API flow: health, auth cookie, server CRUD, agent telemetry, dry-run 
       listAfterReorder.servers.map((s) => s.id),
       [second.server.id, first.server.id]
     );
+
+    // 10. Persist last valid temperature across transient null telemetry samples
+    const postTel = (payload) =>
+      fetch(`${env.baseUrl}/api/agent/telemetry`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${first.agentToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+    assert.equal(
+      (
+        await postTel({
+          cpuPct: 12,
+          tempC: 59.4,
+          sensors: [{ label: 'CPU Package', tempC: 59.4 }]
+        })
+      ).status,
+      200
+    );
+
+    assert.equal(
+      (
+        await postTel({
+          cpuPct: 14,
+          tempC: null,
+          tempReason: 'transient timeout',
+          sensors: []
+        })
+      ).status,
+      200
+    );
+
+    const afterNull = await (
+      await fetch(`${env.baseUrl}/api/servers/${first.server.id}`, { headers: { Cookie: cookie } })
+    ).json();
+    assert.equal(afterNull.latest.tempC, 59.4);
+    assert.equal(afterNull.latest.tempReason, null);
+    assert.deepEqual(afterNull.latest.sensors, [{ label: 'CPU Package', tempC: 59.4 }]);
+
+    assert.equal((await postTel({ cpuPct: 16, tempC: 61.2 })).status, 200);
+    const afterUpdate = await (
+      await fetch(`${env.baseUrl}/api/servers/${first.server.id}`, { headers: { Cookie: cookie } })
+    ).json();
+    assert.equal(afterUpdate.latest.tempC, 61.2);
   } finally {
     await env.close();
   }

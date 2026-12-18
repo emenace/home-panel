@@ -943,8 +943,26 @@ async function init() {
           const compact = compactChartPoint(payload.sample);
           const nextHistory = (state.selectedDetail.history || []).slice(-(MAX_CHART_POINTS - 1));
           if (compact) nextHistory.push(compact);
+          const prevLatest = state.selectedDetail.latest;
+          let nextLatest = payload.sample;
+          if (
+            nextLatest &&
+            nextLatest.tempC == null &&
+            typeof prevLatest?.tempC === 'number' &&
+            Number.isFinite(prevLatest.tempC)
+          ) {
+            nextLatest = {
+              ...nextLatest,
+              tempC: prevLatest.tempC,
+              tempReason: null,
+              sensors:
+                Array.isArray(nextLatest.sensors) && nextLatest.sensors.length > 0
+                  ? nextLatest.sensors
+                  : prevLatest.sensors || []
+            };
+          }
           state.selectedDetail.server = payload.server;
-          state.selectedDetail.latest = payload.sample;
+          state.selectedDetail.latest = nextLatest;
           state.selectedDetail.history = nextHistory;
           if (payload.processSummary) {
             state.selectedDetail.processSummary = payload.processSummary;

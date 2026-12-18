@@ -88,6 +88,17 @@ export async function handleAgentRoutes({
           : null
     };
 
+    if (sample.tempC === null) {
+      const prevSample = repo.getLatestTelemetry(server.id);
+      if (prevSample && typeof prevSample.tempC === 'number' && Number.isFinite(prevSample.tempC)) {
+        sample.tempC = prevSample.tempC;
+        sample.tempReason = null;
+        if ((!sample.sensors || sample.sensors.length === 0) && Array.isArray(prevSample.sensors) && prevSample.sensors.length > 0) {
+          sample.sensors = prevSample.sensors;
+        }
+      }
+    }
+
     const wasShutdown = server.status !== 'active';
     const savedSample = repo.insertTelemetrySample(server.id, sample, now);
 

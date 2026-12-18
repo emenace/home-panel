@@ -30,10 +30,13 @@ export async function createCollectorEngine({ stateStore, platform = os.platform
       adapter.readThermals(),
       probeDocker(platform)
     ]);
+    const hasNewTemp = typeof thermals?.tempC === 'number' && Number.isFinite(thermals.tempC);
+    const hasPrevTemp =
+      typeof cachedSlow.thermals?.tempC === 'number' && Number.isFinite(cachedSlow.thermals.tempC);
     cachedSlow = {
       disks,
       storageTotalBytes: sumStorageBytes(disks),
-      thermals,
+      thermals: hasNewTemp || !hasPrevTemp ? thermals : cachedSlow.thermals,
       docker
     };
     return cachedSlow;
